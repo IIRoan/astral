@@ -15,7 +15,7 @@ top of Zirconium's container-focused image foundation.
   enabled for Docker API-compatible tools.
 - Virtual Machine Manager with a system QEMU/KVM backend and default NAT
   networking.
-- Integrated wallpapers, logos, and default dotfiles.
+- Integrated wallpapers, [logos](docs/branding.md), and default dotfiles.
 - A stable Fedora 45 bootc image for AMD64 and ARM64.
 
 ## Install
