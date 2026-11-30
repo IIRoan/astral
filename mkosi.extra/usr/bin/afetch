@@ -1,7 +1,3 @@
 #!/usr/bin/env bash
 
-if [ "$(( RANDOM % 67 ))" -eq 0 ]; then
-  exec hyfetch --ascii-file=/usr/share/astral/legally-distinct.txt "${@}"
-else
-  exec fastfetch "${@}"
-fi
+exec fastfetch --config /usr/share/astral/fastfetch.jsonc "${@}"

@@ -16,3 +16,7 @@ repository:
 
 Both vendored works retain their Apache-2.0 license files. Astral modifies their
 paths, branding, desktop-shell integration, and selected default configuration.
+
+Astral's four-point star is adapted from [GitHub Next](https://githubnext.com/),
+with symmetric corner arcs and a white finish. These shapes are used in
+`assets/logos/`, the terminal artwork, and the installer sidebar logo.
