@@ -19,3 +19,9 @@ if [[ ! -e "$state_dir/display-color-v1" ]]; then
     fi
     touch "$state_dir/display-color-v1"
 fi
+
+# Disk space warnings, added later: enable once, then respect a disable.
+if [[ ! -e "$state_dir/disk-health-v1" ]]; then
+    systemctl --user enable --now astral-disk-health.timer
+    touch "$state_dir/disk-health-v1"
+fi

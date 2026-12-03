@@ -1,0 +1,90 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+# Warn before the home disk runs out of room. On btrfs, also warn when metadata
+# is nearly out of room: every write then waits for space, the whole desktop
+# slows down, and writes fail with "No space left on device" while df still
+# shows plenty of free space.
+mode="${1:-}"
+if [[ -n "$mode" && "$mode" != --notify ]]; then
+    echo "Usage: disk-health [--notify]" >&2
+    exit 2
+fi
+
+path=/var/home
+gib=$((1024 ** 3))
+level=ok
+ids=()
+problems=()
+report() { # level id message
+    [[ "$1" == critical || "$level" == ok ]] && level="$1"
+    ids+=("$2-$1")
+    problems+=("$3")
+}
+size_text() { numfmt --to=iec-i --suffix=B --format=%.1f "$1"; }
+
+read -r size avail < <(df -B1 --output=size,avail "$path" | tail -n 1)
+free_pct=$((avail * 100 / size))
+echo "Free space on $path: $(size_text "$avail") ($free_pct%)"
+if ((free_pct < 5)); then
+    report critical space "Disk almost full: $(size_text "$avail") ($free_pct%) free on $path. Programs will soon fail to save files."
+elif ((free_pct < 10)); then
+    report warning space "Disk space low: $(size_text "$avail") ($free_pct%) free on $path."
+fi
+
+# Metadata headroom: unused metadata space plus what metadata can still claim
+# from unallocated space (metadata is usually stored twice, hence the ratio).
+if usage="$(btrfs filesystem usage -b "$path" 2>/dev/null)"; then
+    if headroom="$(awk '
+        /Device unallocated:/ { unallocated = $3 }
+        /Metadata ratio:/ { ratio = $3 }
+        /^Metadata,/ {
+            match($0, /Size:[0-9]+/); total = substr($0, RSTART + 5, RLENGTH - 5)
+            match($0, /Used:[0-9]+/); used = substr($0, RSTART + 5, RLENGTH - 5)
+        }
+        END {
+            if (unallocated == "" || ratio <= 0 || total == "") exit 1
+            printf "%.0f\n", total - used + unallocated / ratio
+        }' <<<"$usage")"; then
+        echo "Btrfs metadata room on $path: $(size_text "$headroom")"
+        fix="Free some space, then run: sudo btrfs balance start -dusage=10 $path"
+        if ((headroom < gib)); then
+            report critical metadata "Disk metadata almost full: $(size_text "$headroom") left on $path. Writes will stall or fail even though free space remains. $fix"
+        elif ((headroom < 4 * gib)); then
+            report warning metadata "Disk metadata space low: $(size_text "$headroom") left on $path. $fix"
+        fi
+    else
+        echo "Btrfs metadata room on $path: could not be read" >&2
+    fi
+fi
+
+[[ "$mode" == --notify ]] || exit 0
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/astral"
+state_file="$state_dir/disk-health.json"
+if [[ "$level" == ok ]]; then
+    rm -f "$state_file"
+    exit 0
+fi
+
+# Report new or worse problems at once; repeat critical ones every 4 hours and
+# warnings daily. The key leaves out the numbers so changing sizes don't repeat it.
+key="$(printf '%s\n' "${ids[@]}")"
+repeat=86400
+[[ "$level" == critical ]] && repeat=14400
+now="$(date +%s)"
+if [[ -f "$state_file" ]]; then
+    previous_key="$(jq -r '.key // empty' "$state_file")"
+    notified_at="$(jq -r '.notified_at // 0' "$state_file")"
+    if [[ "$key" == "$previous_key" && "$notified_at" =~ ^[0-9]+$ ]] && (( now - notified_at < repeat )); then
+        exit 0
+    fi
+fi
+urgency=normal
+[[ "$level" == critical ]] && urgency=critical
+message="$(printf '%s\n' "${problems[@]}")"
+notify-send -a Astral -u "$urgency" -i drive-harddisk 'Disk space' "$message"
+mkdir -p "$state_dir"
+tmp="$(mktemp "$state_dir/.disk-health.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+jq -n --arg key "$key" --argjson now "$now" '{key: $key, notified_at: $now}' > "$tmp"
+mv "$tmp" "$state_file"

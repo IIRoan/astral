@@ -92,6 +92,15 @@ with `ajust update-firmware`.
 Homebrew's Brewfile dump and cleanup leave out Cargo, Flatpak, Go, Krew, npm,
 uv, and VS Code packages; see `/etc/homebrew/brew.env`.
 
+## Disk Space
+
+Every 15 minutes Astral checks the home disk and sends a desktop notification
+when free space drops below 10% (critical below 5%), or when btrfs has less than
+4 GiB left for metadata (critical below 1 GiB). Without metadata room, writes
+stall or fail even while `df` still shows free space. `ajust status` shows the
+same numbers. Btrfs also returns mostly empty data chunks to unallocated space
+on its own, so metadata can keep growing after the disk was nearly full.
+
 ## Build
 
 Install `mkosi`, `just`, and Podman, then build the image:

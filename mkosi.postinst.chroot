@@ -15,6 +15,7 @@ noctalia-greeter sessions | grep -Fqx Niri
 stat /usr/libexec/astral/noctalia-greeter-guard
 stat /usr/libexec/astral/firmware-update-check
 test -x /usr/libexec/astral/update-health
+test -x /usr/libexec/astral/disk-health
 test -x /usr/libexec/astral/update-user-setup
 test -x /usr/libexec/astral/composefs-remount
 # thermald's RAPL controller overrides the per-mode power limits in astral-* TuneD profiles.
