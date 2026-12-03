@@ -36,6 +36,10 @@ status:
     /usr/libexec/astral/update-health
 
     echo
+    echo "=== Disk health ==="
+    /usr/libexec/astral/disk-health
+
+    echo
     echo "=== Containers ==="
     if command -v podman >/dev/null 2>&1; then
         podman --version

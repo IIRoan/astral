@@ -67,6 +67,18 @@ print(os.environ.get('FIRMWARE', '{}'))
 sys.exit(int(os.environ.get('FIRMWARE_RC', '0')))
 """)
 
+        self.stub("df", """
+import os
+print("1B-blocks Avail")
+print(os.environ['DF'])
+""")
+        self.stub("btrfs", """
+import os, sys
+if 'BTRFS' not in os.environ:
+    sys.exit(1)
+print(os.environ['BTRFS'])
+""")
+
     def stub(self, name, source):
         path = self.bin / name
         path.write_text("#!/usr/bin/python3\n" + source.lstrip())
@@ -174,6 +186,7 @@ sys.exit(int(os.environ.get('FIRMWARE_RC', '0')))
         self.assertEqual([json.loads(line) for line in self.notifications()], [
             ["enable", "--now", "astral-flatpak-update.timer", "astral-update-health.timer"],
             ["enable", "--now", "astral-display-color.service"],
+            ["enable", "--now", "astral-disk-health.timer"],
         ])
 
     def test_display_color_migrates_users_with_existing_timer_marker_once(self):
@@ -184,6 +197,7 @@ sys.exit(int(os.environ.get('FIRMWARE_RC', '0')))
         self.run_helper("update-user-setup")
         self.assertEqual([json.loads(line) for line in self.notifications()], [
             ["enable", "--now", "astral-display-color.service"],
+            ["enable", "--now", "astral-disk-health.timer"],
         ])
         self.assertTrue((state / "display-color-v1").exists())
 
@@ -192,6 +206,7 @@ sys.exit(int(os.environ.get('FIRMWARE_RC', '0')))
         self.run_helper("update-user-setup")
         self.assertEqual([json.loads(line) for line in self.notifications()], [
             ["enable", "--now", "astral-flatpak-update.timer", "astral-update-health.timer"],
+            ["enable", "--now", "astral-disk-health.timer"],
         ])
 
     def test_failed_color_setup_is_retried_without_reenabling_timers(self):
@@ -204,7 +219,64 @@ sys.exit(int(os.environ.get('FIRMWARE_RC', '0')))
             ["enable", "--now", "astral-flatpak-update.timer", "astral-update-health.timer"],
             ["enable", "--now", "astral-display-color.service"],
             ["enable", "--now", "astral-display-color.service"],
+            ["enable", "--now", "astral-disk-health.timer"],
         ])
+
+    def set_disk(self, free_percent, unallocated_gib=None, metadata_free_gib=None):
+        gib = 1024 ** 3
+        self.env["DF"] = f"{1000 * gib} {free_percent * 10 * gib}"
+        if unallocated_gib is None:
+            self.env.pop("BTRFS", None)
+            return
+        used = 20 * gib
+        self.env["BTRFS"] = "\n".join([
+            "Overall:",
+            f"    Device unallocated:\t\t{unallocated_gib * gib}",
+            "    Metadata ratio:\t\t2.00",
+            "",
+            f"Metadata,DUP: Size:{used + int(metadata_free_gib * gib)}, Used:{used} (97.70%)",
+        ])
+
+    def test_btrfs_metadata_exhaustion_is_critical_while_df_shows_free_space(self):
+        # The 2026-12 failure: 16% free, but no unallocated chunks left for metadata.
+        self.set_disk(16, unallocated_gib=0, metadata_free_gib=0.5)
+        result = self.run_helper("disk-health")
+        self.assertIn("Btrfs metadata room on /var/home: 512.0MiB", result.stdout)
+        self.assertEqual(self.notifications(), [])
+        self.run_helper("disk-health", "--notify")
+        notification = json.loads(self.notifications()[0])
+        self.assertEqual(notification[:4], ["-a", "Astral", "-u", "critical"])
+        self.assertIn("metadata almost full", notification[-1])
+        self.assertIn("btrfs balance start -dusage=10 /var/home", notification[-1])
+
+    def test_disk_warning_repeats_daily_escalates_at_once_and_clears(self):
+        self.set_disk(8, unallocated_gib=25, metadata_free_gib=3)
+        self.run_helper("disk-health", "--notify")
+        self.set_disk(7, unallocated_gib=24, metadata_free_gib=3)
+        self.run_helper("disk-health", "--notify")
+        self.assertEqual(len(self.notifications()), 1)
+        self.assertIn("normal", self.notifications()[0])
+        self.set_disk(4, unallocated_gib=24, metadata_free_gib=3)
+        self.run_helper("disk-health", "--notify")
+        self.assertEqual(len(self.notifications()), 2)
+        self.assertIn("Disk almost full", self.notifications()[1])
+        state = self.tmp / "state/astral/disk-health.json"
+        data = json.loads(state.read_text())
+        data["notified_at"] -= 14401
+        state.write_text(json.dumps(data))
+        self.run_helper("disk-health", "--notify")
+        self.assertEqual(len(self.notifications()), 3)
+        self.set_disk(40, unallocated_gib=25, metadata_free_gib=3)
+        self.run_helper("disk-health", "--notify")
+        self.assertFalse(state.exists())
+        self.assertEqual(len(self.notifications()), 3)
+
+    def test_disk_check_without_btrfs_still_checks_free_space(self):
+        self.set_disk(3)
+        result = self.run_helper("disk-health", "--notify")
+        self.assertNotIn("metadata", result.stdout)
+        self.assertIn("critical", self.notifications()[0])
+        self.assertIn("30.0GiB (3%) free", self.notifications()[0])
 
     def pending_firmware(self):
         self.env["FIRMWARE"] = json.dumps({"Devices": [{

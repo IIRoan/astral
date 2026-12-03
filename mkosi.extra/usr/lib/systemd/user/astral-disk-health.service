@@ -1,0 +1,10 @@
+[Unit]
+Description=Warn when the disk or its btrfs metadata space is running low
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+# User bus path so notify-send reaches Noctalia even from a timer.
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
+ExecStart=/usr/libexec/astral/disk-health --notify
+TimeoutStartSec=2min
