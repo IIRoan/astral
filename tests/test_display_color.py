@@ -120,6 +120,28 @@ class DisplayColorTests(unittest.TestCase):
         self.wait_for(lambda: any(e["event"] == "restored" for e in self.events()))
         self.assertEqual({e["output"] for e in self.events()}, {"DP-5"})
 
+    def test_shipped_profile_encodes_limited_range_and_restores_on_stop(self):
+        profile_path = ROOT / "mkosi.extra/usr/share/astral/display-color/acer-xb253q.env"
+        profile = dict(line.split("=", 1) for line in profile_path.read_text().splitlines()
+                       if line and not line.startswith("#"))
+        self.start_server("--limited-range")
+        client = self.start_client("--vendor", profile["ASTRAL_DISPLAY_VENDOR"],
+                                   "--model", profile["ASTRAL_DISPLAY_MODEL"],
+                                   "--serial", profile["ASTRAL_DISPLAY_SERIAL"],
+                                   "--gain", profile["ASTRAL_DISPLAY_GAIN"],
+                                   "--black-level", profile["ASTRAL_DISPLAY_BLACK_LEVEL"])
+        self.wait_for(lambda: any(e["event"] == "ramp-verified" for e in self.events()))
+        client.terminate()
+        self.assertEqual(client.wait(timeout=5), 0)
+        self.wait_for(lambda: any(e["event"] == "restored" for e in self.events()))
+        self.assertEqual({e["output"] for e in self.events()}, {"DP-5"})
+
+    def test_white_one_with_lifted_black_still_claims_gamma(self):
+        self.start_server("--limited-range", "--white-one")
+        self.start_client("--gain", "1", "--black-level", str(16 / 255))
+        self.wait_for(lambda: any(e["event"] == "ramp-verified" for e in self.events()))
+        self.assertEqual({e["output"] for e in self.events()}, {"DP-5"})
+
     def test_reconnect_with_new_connector_keeps_device_identity(self):
         self.start_server("--hotplug")
         self.start_client()
@@ -183,6 +205,13 @@ class DisplayColorTests(unittest.TestCase):
         for value in ["nan", "inf", "0", "0.49", "1.01", "0.9junk", ""]:
             with self.subTest(value=value):
                 result = subprocess.run(self.command("--gain", value), env=self.env,
+                                        capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_invalid_black_level_is_rejected_before_display_access(self):
+        for value in ["nan", "inf", "-0.01", "0.21", "1", "junk", ""]:
+            with self.subTest(value=value):
+                result = subprocess.run(self.command("--black-level", value), env=self.env,
                                         capture_output=True, text=True, timeout=5)
                 self.assertEqual(result.returncode, 2, result.stderr)
 

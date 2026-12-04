@@ -19,6 +19,7 @@ struct server {
     struct wl_display *display;
     struct output target, other, replugged;
     bool hotplug, reject_first;
+    double first, last;
     unsigned claims;
     struct wl_event_source *timer;
 };
@@ -67,12 +68,12 @@ static void set_gamma(struct wl_client *client, struct wl_resource *resource, in
     assert(!fstat(fd, &statbuf) && statbuf.st_size == sizeof(ramps));
     assert(read(fd, ramps, sizeof(ramps)) == sizeof(ramps));
     close(fd);
+    struct server *server = control->output->server;
     for (size_t i = 0; i < 32; ++i) {
-        uint16_t expected = (uint16_t)lround((double)i / 31 * 65535 * 0.9);
+        uint16_t expected = (uint16_t)lround(server->first + (server->last - server->first) * i / 31.0);
         assert(ramps[i] == expected && ramps[32 + i] == expected && ramps[64 + i] == expected);
     }
     record("ramp-verified", control->output->name);
-    struct server *server = control->output->server;
     if (server->hotplug && control->output == &server->target) {
         server->timer = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), replug, server);
         wl_event_source_timer_update(server->timer, 30);
@@ -103,8 +104,15 @@ static void bind_manager(struct wl_client *client, void *data, uint32_t version,
     wl_resource_set_implementation(resource, &manager_impl, data, NULL);
 }
 int main(int argc, char **argv) {
-    struct server server = {.hotplug = argc > 1 && !strcmp(argv[1], "--hotplug"),
-                            .reject_first = argc > 1 && !strcmp(argv[1], "--reject-first")};
+    struct server server = {.last = 65535 * 0.9};
+    for (int i = 1; i < argc; ++i) {
+        if (!strcmp(argv[i], "--hotplug")) server.hotplug = true;
+        else if (!strcmp(argv[i], "--reject-first")) server.reject_first = true;
+        // Golden 16-bit endpoints for 8-bit studio RGB, independent of client math.
+        else if (!strcmp(argv[i], "--limited-range")) { server.first = 4112; server.last = 60395; }
+        else if (!strcmp(argv[i], "--white-one")) server.last = 65535;
+        else return 2;
+    }
     server.display = wl_display_create();
     assert(server.display);
     assert(!wl_display_add_socket(server.display, "display-color-test"));
