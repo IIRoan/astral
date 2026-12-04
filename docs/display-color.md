@@ -1,15 +1,24 @@
-# Per-monitor white-level correction
+# Per-monitor SDR RGB range correction
 
-The Acer XB253Q with EDID vendor `ACR` and serial `TH5EE0088525` loses the
-distinction between very light SDR grays such as `#f4f4f8` and white on this
-machine. A neutral gamma reset did not help. Scaling all three RGB channels
-to a maximum of 90% restored the distinction in both the browser and a native
-comparison window, at the original 1920×1080 / 239.760 Hz mode.
+The Acer XB253Q with EDID vendor `ACR` and serial `TH5EE0088525` loses detail
+at both ends of the SDR range on this machine: near-white `#f4f4f8` blends
+into white, while dark browns such as `#191715` appear nearly black.
 
-This is a visually verified white-level adjustment. It preserves the linear
-shape of the existing neutral ramp; it is not a measured ICC calibration or
-an identification of which internal monitor, dock, or driver component is
-responsible for the lost highlight detail.
+A neutral ramp encoded into the standard 16–235 RGB range restored both
+the browns and the light-gray separation in a native comparison against the
+MSI display, at the original 1920×1080 / 239.760 Hz mode. This supports a
+full-range/limited-range mismatch in the display path; it does not identify
+whether the monitor, dock, or driver causes that mismatch. This is a visually
+verified range correction, not a measured ICC calibration.
+
+The earlier `0.90` gain-only profile recovered highlights but left shadows
+too dark. The replacement sets both endpoints:
+
+```text
+output = 16/255 + input × 219/255
+black endpoint = 16/255  = 0.06274509803921569
+white endpoint = 235/255 = 0.9215686274509803
+```
 
 ## Implementation
 
@@ -20,8 +29,14 @@ after reconnecting. A second XB253Q with a different serial stays untouched,
 as do the laptop panel and other monitors. Ambiguous connector names across
 DRM devices are skipped.
 
-Only the matched output receives a `wlr-gamma-control` object and a neutral
-RGB ramp scaled by 0.90. The client does not change the monitor's mode, layout,
+Only the matched output receives a `wlr-gamma-control` object. All three
+channels use the same linear ramp between the configured black and white
+endpoints. `--gain` retains its existing meaning as the white endpoint;
+`--black-level` defaults to zero for compatibility with existing invocations.
+The shipped 16-bit ramp begins at RGB `(4112, 4112, 4112)` and ends at
+`(60395, 60395, 60395)`.
+
+The client does not change the monitor's mode, layout,
 hardware picture settings, or browser preferences. Hotplug events reapply the
 profile, a changed EDID releases it, and the user service restarts if the
 compositor connection fails. Stopping the service releases gamma control and
@@ -45,7 +60,8 @@ Check the match without changing color:
 
 ```bash
 /usr/libexec/astral/display-color --vendor ACR --model XB253Q \
-    --serial TH5EE0088525 --gain 0.9
+    --serial TH5EE0088525 --gain 0.9215686274509803 \
+    --black-level 0.06274509803921569
 systemctl --user status astral-display-color.service
 journalctl --user -u astral-display-color.service
 ```
@@ -54,10 +70,13 @@ To adjust the profile, put overrides in `/etc/astral/display-color.env` or
 `~/.config/astral/display-color.env`, then restart the service:
 
 ```ini
-ASTRAL_DISPLAY_GAIN=0.90
+ASTRAL_DISPLAY_GAIN=0.9215686274509803
+ASTRAL_DISPLAY_BLACK_LEVEL=0.06274509803921569
 ```
 
-The accepted gain range is 0.5–1.0. A gain of 1.0 leaves the output unclaimed.
+The accepted white endpoint range is 0.5–1.0; the black endpoint range is
+0.0–0.2. The neutral combination of white 1.0 and black 0.0 leaves the output
+unclaimed. White 1.0 with a raised black endpoint still applies a ramp.
 To disable correction and restore the original gamma state:
 
 ```bash
@@ -67,18 +86,28 @@ systemctl --user mask --now astral-display-color.service
 Re-enable it with `systemctl --user unmask astral-display-color.service` and
 `systemctl --user enable --now astral-display-color.service`.
 
-The current machine uses the local `astral-display-color-preview.service`
-until it boots an image containing `/usr/libexec/astral/display-color`.
-That preview is enabled across logins and skips startup once the image
-provides the client. Until then, use the preview unit name in the status,
-restart, and disable commands above. It reads the same optional overrides.
+## Older installed image
+
+Until this machine boots an image whose client accepts `--black-level`, its
+user service uses `~/.local/libexec/astral/display-color-launch` through
+`~/.config/systemd/user/astral-display-color.service.d/30-range-client.conf`.
+That launcher selects the image client when it supports the option and
+otherwise runs the local `display-color-range` binary. The same image service
+and user override file control the correction; no extra gamma owner is added.
+
+Once the updated image is installed, the local launcher and drop-in can be
+removed to use the vendor unit directly. Remove the user endpoint overrides
+as well to follow future image profile defaults. The older November preview
+unit remains skipped when the image provides the client.
 
 ## Validation
 
 `tests/test_display_color.py` compiles the actual image client and runs it
 against a private Wayland compositor with synthetic EDIDs. It verifies ramp
-contents, exact-device isolation, reconnects under a new connector name,
-release on exit or identity changes, competing-client rejection/retry, invalid
-gains, and check-only behavior. It never connects to the real desktop. The client is
-built by `mkosi.build.chroot` using build-only compiler/header packages and
-verified for presence by the post-installation hook on both image architectures.
+contents, the shipped profile against fixed 16-bit studio-range endpoints,
+exact-device isolation, reconnects under a new connector name, release on exit
+or identity changes, competing-client rejection/retry, invalid endpoints,
+and check-only behavior. It never connects to the real desktop. The client is
+built by `mkosi.build.chroot` using build-only compiler/header packages. The
+post-installation hook requires its `--black-level` interface on both image
+architectures, so an older client cannot silently ship with the new service.

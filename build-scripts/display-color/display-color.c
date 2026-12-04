@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Per-device SDR white-level correction through the compositor's gamma API.
+// Per-device SDR RGB range correction through the compositor's gamma API.
 #include <errno.h>
 #include <getopt.h>
 #include <glob.h>
@@ -35,7 +35,7 @@ struct state {
     uint32_t manager_name;
     struct output *outputs;
     const char *vendor, *model, *serial, *sysfs;
-    double gain;
+    double gain, black_level;
     bool apply;
 };
 
@@ -103,9 +103,10 @@ static bool matches_output(const struct output *output) {
     return matched && candidates == 1;
 }
 
-static void fill_ramp(uint16_t *ramp, uint32_t size, double gain) {
+static void fill_ramp(uint16_t *ramp, uint32_t size, double gain, double black_level) {
     for (uint32_t i = 0; i < size; ++i) {
-        uint16_t value = (uint16_t)lround((double)i / (size - 1) * 65535.0 * gain);
+        double level = black_level + (double)i / (size - 1) * (gain - black_level);
+        uint16_t value = (uint16_t)lround(level * 65535.0);
         ramp[i] = ramp[size + i] = ramp[2 * size + i] = value;
     }
 }
@@ -141,7 +142,7 @@ static void gamma_size(void *data, struct zwlr_gamma_control_v1 *control, uint32
         gamma_failed(data, control);
         return;
     }
-    fill_ramp(ramp, size, output->state->gain);
+    fill_ramp(ramp, size, output->state->gain, output->state->black_level);
     size_t written = 0;
     while (written < bytes) {
         ssize_t count = write(fd, (char *)ramp + written, bytes - written);
@@ -158,8 +159,9 @@ static void gamma_size(void *data, struct zwlr_gamma_control_v1 *control, uint32
     zwlr_gamma_control_v1_set_gamma(control, fd);
     close(fd);
     output->warned = false;
-    fprintf(stderr, "%s: applied RGB gain %.3f to %s %s (%s)\n", output->name,
-            output->state->gain, output->state->vendor, output->state->model, output->state->serial);
+    fprintf(stderr, "%s: applied RGB black %.6f, white %.6f to %s %s (%s)\n", output->name,
+            output->state->black_level, output->state->gain,
+            output->state->vendor, output->state->model, output->state->serial);
 }
 
 static const struct zwlr_gamma_control_v1_listener gamma_listener = {
@@ -172,7 +174,7 @@ static void consider_output(struct output *output) {
         if (!matches_output(output)) release_control(output);
         return;
     }
-    if (!state->apply || state->gain == 1.0 || !state->manager || !output->ready ||
+    if (!state->apply || (state->gain == 1.0 && state->black_level == 0.0) || !state->manager || !output->ready ||
         time(NULL) < output->retry_after || !matches_output(output)) return;
     output->control = zwlr_gamma_control_manager_v1_get_gamma_control(state->manager, output->proxy);
     zwlr_gamma_control_v1_add_listener(output->control, &gamma_listener, output);
@@ -248,8 +250,9 @@ static void global_remove(void *data, struct wl_registry *registry, uint32_t nam
 static const struct wl_registry_listener registry_listener = {.global = global, .global_remove = global_remove};
 
 static void usage(FILE *file) {
-    fprintf(file, "Usage: display-color [--apply] --vendor ID --model MODEL --serial SERIAL --gain 0.5..1\n"
+    fprintf(file, "Usage: display-color [--apply] --vendor ID --model MODEL --serial SERIAL --gain 0.5..1 [--black-level 0..0.2]\n"
                   "Default: report matching outputs without changing gamma.\n"
+                  "--gain sets the white endpoint; --black-level defaults to zero.\n"
                   "--sysfs-root DIR overrides /sys/class/drm for fixture-based tests.\n");
 }
 
@@ -258,7 +261,8 @@ int main(int argc, char **argv) {
     const struct option options[] = {
         {"apply", no_argument, NULL, 'a'}, {"vendor", required_argument, NULL, 'v'},
         {"model", required_argument, NULL, 'm'}, {"serial", required_argument, NULL, 's'},
-        {"gain", required_argument, NULL, 'g'}, {"sysfs-root", required_argument, NULL, 'r'},
+        {"gain", required_argument, NULL, 'g'}, {"black-level", required_argument, NULL, 'b'},
+        {"sysfs-root", required_argument, NULL, 'r'},
         {"help", no_argument, NULL, 'h'}, {NULL, 0, NULL, 0},
     };
     int option;
@@ -269,6 +273,14 @@ int main(int argc, char **argv) {
         case 'm': state.model = optarg; break;
         case 's': state.serial = optarg; break;
         case 'r': state.sysfs = optarg; break;
+        case 'b': {
+            char *end;
+            state.black_level = strtod(optarg, &end);
+            if (!*optarg || *end || !isfinite(state.black_level) || state.black_level < 0.0 || state.black_level > 0.2) {
+                usage(stderr); return 2;
+            }
+            break;
+        }
         case 'g': {
             char *end;
             state.gain = strtod(optarg, &end);
@@ -291,8 +303,8 @@ int main(int argc, char **argv) {
     if (wl_display_roundtrip(state.display) < 0 || wl_display_roundtrip(state.display) < 0) result = 1;
     if (!state.apply) {
         for (struct output *output = state.outputs; output; output = output->next)
-            printf("%s: %s (RGB gain %.3f)\n", output->name ? output->name : "unknown",
-                   matches_output(output) ? "matched" : "unchanged", state.gain);
+            printf("%s: %s (RGB black %.6f, white %.6f)\n", output->name ? output->name : "unknown",
+                   matches_output(output) ? "matched" : "unchanged", state.black_level, state.gain);
     } else if (!state.manager) {
         fprintf(stderr, "Compositor does not support wlr-gamma-control\n"); result = 1;
     } else if (!result) {

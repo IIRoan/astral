@@ -1,7 +1,7 @@
 #!/bin/bash
 set -xeuo pipefail
 
-/usr/libexec/astral/display-color --help
+/usr/libexec/astral/display-color --help | grep -F -- '--black-level'
 
 install -Dpm0644 -t /usr/share/flatpak/remotes.d/ "$SRCDIR/cache/flathub.flatpakrepo"
 

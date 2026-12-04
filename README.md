@@ -52,6 +52,10 @@ Noctalia's built-in launcher shares the shell's theme and update lifecycle.
 See the [launcher guide](docs/launcher.md) for returning from an older image
 that used Vicinae.
 
+The [Predator display profile](docs/display-color.md) corrects the SDR RGB
+range for the verified XB253Q unit, preserving shadow and highlight detail.
+It includes per-user override and disable instructions.
+
 ## Containers
 
 Both command styles use Podman:

@@ -1,5 +1,5 @@
 [Unit]
-Description=Apply the verified per-monitor SDR white level
+Description=Apply the verified per-monitor SDR RGB range
 PartOf=graphical-session.target
 After=graphical-session.target
 ConditionEnvironment=WAYLAND_DISPLAY
@@ -8,7 +8,7 @@ ConditionEnvironment=WAYLAND_DISPLAY
 EnvironmentFile=/usr/share/astral/display-color/acer-xb253q.env
 EnvironmentFile=-/etc/astral/display-color.env
 EnvironmentFile=-%h/.config/astral/display-color.env
-ExecStart=/usr/libexec/astral/display-color --apply --vendor ${ASTRAL_DISPLAY_VENDOR} --model ${ASTRAL_DISPLAY_MODEL} --serial ${ASTRAL_DISPLAY_SERIAL} --gain ${ASTRAL_DISPLAY_GAIN}
+ExecStart=/usr/libexec/astral/display-color --apply --vendor ${ASTRAL_DISPLAY_VENDOR} --model ${ASTRAL_DISPLAY_MODEL} --serial ${ASTRAL_DISPLAY_SERIAL} --gain ${ASTRAL_DISPLAY_GAIN} --black-level ${ASTRAL_DISPLAY_BLACK_LEVEL}
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=yes
