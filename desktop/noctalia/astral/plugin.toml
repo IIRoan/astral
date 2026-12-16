@@ -1,0 +1,73 @@
+id = "iiroan/astral"
+name = "Astral"
+version = "0.2.0"
+plugin_api = 54
+author = "IIRoan"
+license = "AGPL-3.0-or-later"
+description = "Focus bar for Niri, with numbered workspaces, live system readings and window actions."
+icon = "layout-grid"
+tags = ["bar", "launcher", "niri", "workspaces"]
+dependencies = ["python3"]
+
+[[launcher_provider]]
+id = "bring"
+entry = "bring.luau"
+prefix = "bring"
+glyph = "arrow-bar-to-down"
+include_in_global_search = false
+debounce_ms = 60
+
+[[launcher_provider]]
+id = "send"
+entry = "send.luau"
+prefix = "send"
+glyph = "arrow-bar-to-up"
+include_in_global_search = false
+debounce_ms = 60
+
+[[widget]]
+id = "focus"
+entry = "focus.luau"
+hover_highlight = false
+
+[widget.actions]
+middle = "panel-toggle launcher /bring"
+
+[[widget]]
+id = "metrics"
+entry = "metrics.luau"
+
+[widget.actions]
+left = "panel-toggle control-center system"
+right = "panel-toggle iiroan/astral:power"
+
+[[widget]]
+id = "charge"
+entry = "charge.luau"
+
+[widget.actions]
+left = "panel-toggle control-center power"
+
+[[widget]]
+id = "divider"
+entry = "divider.luau"
+hover_highlight = false
+
+[[panel]]
+id = "windows"
+entry = "windows.luau"
+width = 336
+height = "content"
+max_height = 530
+
+[[service]]
+id = "power-history"
+entry = "power_service.luau"
+
+[[panel]]
+id = "power"
+entry = "power_panel.luau"
+width = 432
+placement = "attached"
+height = "content"
+max_height = 320

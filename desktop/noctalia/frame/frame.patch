@@ -1,0 +1,561 @@
+--- a/src/greeter/greeter_surface.cpp
++++ b/src/greeter/greeter_surface.cpp
+@@ -52,6 +52,7 @@
+ namespace {
+   constexpr Logger kLog("greeter-surface");
+   constexpr const char* kAuthCancelStatus = "Waiting for the previous login attempt to finish...";
++  constexpr Color kFrameSurface = rgbHex(0x191818);
+   constexpr float kHeaderUserIconBase = 64.0f;
+   constexpr float kHeaderAvatarBorderScale = 2.0f;
+   // Blur taps at quarter resolution; matches the shader's 40-tap cap.
+@@ -69,7 +70,7 @@
+   Button::ButtonPalette powerButtonPalette(ColorRole hover, ColorRole onHover) {
+     return Button::ButtonPalette{
+         .borderWidth = Style::borderWidth(),
+-        .normal = makePaletteState(ColorRole::Surface, ColorRole::Outline, ColorRole::OnSurface, 0.78f),
++        .normal = {clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)},
+         .hover = makePaletteState(hover, std::nullopt, onHover),
+         .pressed = makePaletteState(hover, hover, onHover),
+         .disabled = makePaletteState(ColorRole::Surface, ColorRole::Outline, ColorRole::OnSurface, 0.40f),
+@@ -271,7 +272,8 @@
+       }
+   );
+   m_brandPane = brandPane.get();
+-  m_brandPane->setZIndex(5);
++  m_brandPane->setZIndex(2);
++  m_brandPane->setHitTestVisible(false);
+   m_root.addChild(std::move(brandPane));
+
+   auto headerGlyph = std::make_unique<Glyph>();
+@@ -292,7 +294,7 @@
+   m_root.addChild(std::move(headerAvatar));
+
+   auto brandTitle = std::make_unique<Label>();
+-  brandTitle->setText("");
++  brandTitle->setText("Astral");
+   brandTitle->setFontSize(30.0f);
+   brandTitle->setBold(true);
+   brandTitle->setColor(colorForRole(ColorRole::OnSurface));
+@@ -317,6 +319,8 @@
+       }
+   );
+   m_panelDivider = divider.get();
++  m_panelDivider->setHitTestVisible(false);
++  m_panelDivider->setZIndex(3);
+   m_root.addChild(std::move(divider));
+
+   auto panel = std::make_unique<Box>();
+@@ -324,8 +328,15 @@
+   m_loginPanel->setZIndex(1);
+   m_root.addChild(std::move(panel));
+
++  auto lock = std::make_unique<Glyph>();
++  lock->setGlyph("lock");
++  lock->setHitTestVisible(false);
++  lock->setZIndex(7);
++  m_frameLock = lock.get();
++  m_root.addChild(std::move(lock));
++
+   auto pwField = std::make_unique<Input>();
+-  pwField->setPlaceholder("Type password");
++  pwField->setPlaceholder("Password");
+   pwField->setPasswordMode(true);
+   pwField->setControlHeight(Style::controlHeight());
+   pwField->setOnChange([this](const std::string& value) { m_password = value; });
+@@ -497,7 +508,7 @@
+   loginBtn->setContentAlign(ButtonContentAlign::Center);
+   loginBtn->setOnClick([this]() { tryAuthenticate(); });
+   m_loginButton = loginBtn.get();
+-  m_loginButton->setZIndex(6);
++  m_loginButton->setZIndex(7);
+   m_loginButton->setAnimationManager(nullptr);
+   m_root.addChild(std::move(loginBtn));
+
+@@ -1047,18 +1058,15 @@
+   if (m_headerUserGlyph != nullptr) {
+     m_headerUserGlyph->setGlyphSize(Style::scaled(kHeaderUserIconBase));
+   }
+-  m_formSubtitleLabel->setFontSize(Style::fontSizeTitle());
+-  m_brandTitleLabel->setFontSize(Style::scaled(30.0f));
++  m_formSubtitleLabel->setFontSize(Style::scaled(20.0f));
++  m_brandTitleLabel->setFontSize(Style::scaled(24.0f));
+   m_brandSubtitleLabel->setFontSize(Style::fontSizeCaption());
+-  m_passwordField->setControlHeight(Style::controlHeight());
+   m_userSelectLabel->setFontSize(Style::fontSizeBody());
+   m_userSelectGlyph->setGlyphSize(Style::fontSizeBody());
+-  m_sessionSelectLabel->setFontSize(Style::fontSizeBody());
++  m_sessionSelectLabel->setFontSize(Style::scaled(15.0f));
+   m_sessionSelectGlyph->setGlyphSize(Style::fontSizeBody());
+   m_schemeSelectLabel->setFontSize(Style::fontSizeBody());
+   m_schemeSelectGlyph->setGlyphSize(Style::fontSizeBody());
+-  m_clockTimeLabel->setFontSize(Style::scaled(m_clockTimeFontSize));
+-  m_clockDateLabel->setFontSize(Style::scaled(m_clockDateFontSize));
+   m_loginButton->setGlyphSize(Style::fontSizeTitle());
+   m_backButton->setGlyphSize(Style::fontSizeTitle());
+   m_statusLabel->setFontSize(Style::fontSizeCaption());
+@@ -1101,27 +1109,56 @@
+   const float sw = m_outputViewportActive ? m_viewportWidth : fullW;
+   const float sh = m_outputViewportActive ? m_viewportHeight : fullH;
+
++  // Work in logical output coordinates. Short or narrow displays use the
++  // upstream centered layout so the full form always has room.
++  const bool frame = sw >= Style::scaled(820.0f) && sh >= Style::scaled(500.0f);
++  m_frameLayout = frame;
++  const float panelWidth = frame ? std::round(std::clamp(sw * 0.32f, Style::scaled(390.0f), Style::scaled(608.0f)))
++                                 : std::clamp(sw * 0.32f, Style::scaled(440.0f), Style::scaled(540.0f));
++  const float inset = frame ? std::round(std::clamp(sw * 0.012f, Style::scaled(12.0f), Style::scaled(26.0f))) : 0.0f;
++  const float paperWidth = frame ? sw - panelWidth - inset : sw;
++  const float paperHeight = sh - inset * 2.0f;
++  const float panelPadding = frame ? std::round(std::min(sw * 0.038f, Style::scaled(76.0f))) : Style::spaceLg();
++  const float edge = std::round(std::min(sh * 0.060f, Style::scaled(68.0f)));
++  const float panelX = ox + (frame ? sw - panelWidth : std::round((sw - panelWidth) * 0.5f));
++  const float contentLeft = panelX + panelPadding;
++  const float contentWidth = panelWidth - panelPadding * 2.0f;
++  const float footerY = oy + sh - edge - Style::controlHeight();
+   m_root.setSize(fullW, fullH);
+
+   if (m_letterbox != nullptr) {
+-    m_letterbox->setVisible(m_outputViewportActive);
+-    if (m_outputViewportActive) {
++    m_letterbox->setVisible(frame || m_outputViewportActive);
++    if (frame || m_outputViewportActive) {
++      m_letterbox->setStyle(RoundedRectStyle{.fill = frame ? kFrameSurface : rgbHex(0x000000)});
+       m_letterbox->setPosition(0.0f, 0.0f);
+       m_letterbox->setSize(fullW, fullH);
+     }
+   }
+
+   if (m_wallpaper != nullptr) {
+-    m_wallpaper->setPosition(ox, oy);
+-    m_wallpaper->setSize(sw, sh);
+-    m_wallpaper->setFillMode(m_wallpaperFillMode);
++    m_wallpaper->setPosition(ox + inset, oy + inset);
++    m_wallpaper->setSize(paperWidth, paperHeight);
++    if (frame && m_wallpaperTexture.height && m_wallpaperPath.ends_with("/wallpaper-ruins.jpg")) {
++      // Keep the figure (43% across the painting) clear of the clock. Each
++      // output samples its own crop, even on a desktop with wallpaper spanning.
++      const float canvas = std::max(
++          paperWidth,
++          paperHeight * static_cast<float>(m_wallpaperTexture.width) / static_cast<float>(m_wallpaperTexture.height)
++      );
++      const float offset = std::clamp(canvas * 0.43f - paperWidth * 0.51f, 0.0f, canvas - paperWidth);
++      m_wallpaper->setSpan({offset, 0.0f, paperWidth, paperHeight, canvas, paperHeight});
++      m_wallpaper->setFillMode(WallpaperFillMode::Span);
++    } else {
++      m_wallpaper->setSpan(m_wallpaperSpanParams);
++      m_wallpaper->setFillMode(m_wallpaperFillMode);
++    }
+     m_wallpaper->setFillColor(m_wallpaperFillColor);
+     m_wallpaper->setBlurRadius(m_wallpaperBlur * kWallpaperMaxBlurRadius);
+     m_wallpaper->setTintColor(colorForRole(ColorRole::Surface, m_wallpaperTint));
+   }
+
+-  m_backdrop->setPosition(ox, oy);
+-  m_backdrop->setSize(sw, sh);
++  m_backdrop->setPosition(ox + inset, oy + inset);
++  m_backdrop->setSize(paperWidth, paperHeight);
+   if (m_hasWallpaper) {
+     // WallpaperNode draws the image and any letterbox fill; keep backdrop
+     // hidden so we do not paint wallpaperFillColor as a full-screen overlay on
+@@ -1138,25 +1175,33 @@
+     m_backdrop->setVisible(true);
+   }
+
+-  if (m_bottomBrandLogo != nullptr) {
+-    const bool hasBrandLogo = m_brandLogoTexture.id != 0 && !m_hideLogo;
+-    m_bottomBrandLogo->setVisible(hasBrandLogo);
+-    if (hasBrandLogo) {
+-      const float logoSize = Style::scaled(64.0f);
+-      m_bottomBrandLogo->setSize(logoSize, logoSize);
++  const float logoSize = Style::scaled(frame ? 48.0f : 64.0f);
++  const bool hasBrandLogo = m_brandLogoTexture.id != 0 && !m_hideLogo;
++  m_bottomBrandLogo->setVisible(hasBrandLogo);
++  if (hasBrandLogo) {
++    m_bottomBrandLogo->setSize(logoSize, logoSize);
++    if (frame)
++      m_bottomBrandLogo->setPosition(contentLeft, oy + edge);
++    else
+       m_bottomBrandLogo->setPosition(ox + std::round((sw - logoSize) * 0.5f), oy + sh - logoSize - Style::spaceLg());
+-      m_bottomBrandLogo->setTint(rgba(1.0f, 1.0f, 1.0f, 1.0f));
+-    }
+-  }
+-
+-  const float panelWidth = std::clamp(sw * 0.32f, Style::scaled(440.0f), Style::scaled(540.0f));
++  }
++  m_brandTitleLabel->setVisible(frame && !m_hideLogo);
++  if (m_brandTitleLabel->visible()) {
++    m_brandTitleLabel->measure(*renderer);
++    m_brandTitleLabel->setPosition(
++        contentLeft + (hasBrandLogo ? logoSize + Style::spaceMd() : 0.0f),
++        oy + edge + std::round((logoSize - m_brandTitleLabel->height()) * 0.5f)
++    );
++  }
+   const float rowHeight = Style::controlHeightLg();
+   const float rowGap = Style::spaceSm();
+-  const float panelPadding = Style::spaceLg();
+
+   const float userCount = static_cast<float>(m_users.size());
+   const float glyphScale = std::clamp(1.0f - (userCount - 2.0f) * 0.08f, 0.75f, 1.0f);
+-  const float headerGlyphSize = Style::scaled(kHeaderUserIconBase) * glyphScale;
++  const float headerGlyphSize = frame ? Style::scaled(46.0f) : Style::scaled(kHeaderUserIconBase) * glyphScale;
++  m_formSubtitleLabel->setMaxWidth(frame ? contentWidth - headerGlyphSize - Style::scaled(64.0f) : contentWidth);
++  m_statusLabel->setMaxWidth(contentWidth);
++  m_statusLabel->setMaxLines(frame ? 3 : 1);
+
+   if (m_passwordVisible && !m_users.empty() && m_selectedUser < m_users.size()) {
+     m_formSubtitleLabel->setText(m_users[m_selectedUser]);
+@@ -1200,15 +1245,32 @@
+   const float maxPanelHeight = std::max(minPanelHeight, sh - panelPadding * 2.0f);
+   const float panelHeight =
+       std::clamp(panelInnerHeight + panelTopPadding + panelBottomPadding, minPanelHeight, maxPanelHeight);
+-  const float panelX = ox + std::round((sw - panelWidth) * 0.5f);
+   const float panelY = oy + std::round((sh - panelHeight) * 0.5f);
+-  const float contentLeft = panelX + panelPadding;
+-  const float contentWidth = panelWidth - panelPadding * 2.0f;
+-
+-  float headerY = panelY + panelTopPadding + headerTopPadding;
+-
+-  if (m_brandPane != nullptr) {
+-    static_cast<RectNode*>(m_brandPane)->setVisible(false);
++  const float headerY =
++      frame ? oy + std::round(sh * 0.5f) - Style::scaled(58.0f) : panelY + panelTopPadding + headerTopPadding;
++
++  // Round the artwork using a matching outer stroke, with a soft shadow
++  // towards the bottom for contrast behind the clock.
++  auto* mask = static_cast<RectNode*>(m_brandPane);
++  mask->setVisible(frame);
++  if (frame) {
++    const float r = std::min(inset, Style::scaled(16.0f));
++    mask->setPosition(ox + inset - r, oy + inset - r);
++    mask->setSize(paperWidth + 2.0f * r, paperHeight + 2.0f * r);
++    mask->setStyle(
++        RoundedRectStyle{
++            .border = kFrameSurface,
++            .fillMode = FillMode::LinearGradient,
++            .gradientDirection = GradientDirection::Vertical,
++            .gradientStops =
++                {{{0.0f, rgba(0, 0, 0, 0)},
++                  {0.54f, rgba(0, 0, 0, 0)},
++                  {0.84f, rgba(0, 0, 0, 0.26f)},
++                  {1.0f, rgba(0, 0, 0, 0.48f)}}},
++            .radius = 2.0f * r,
++            .borderWidth = r,
++        }
++    );
+   }
+
+   // Refresh text colors each layout for theme/scheme changes.
+@@ -1257,20 +1319,31 @@
+     m_configErrorLabel->setPosition(bannerX + padding, bannerY + padding + m_configErrorHeading->height() + gap);
+   }
+
+-  syncHeaderUserAvatar(*renderer, headerGlyphSize, panelX, panelWidth, headerY);
+-  headerY += headerGlyphBlock;
+-
++  syncHeaderUserAvatar(
++      *renderer, headerGlyphSize, frame ? contentLeft : panelX, frame ? headerGlyphSize : panelWidth, headerY
++  );
+   if (m_formSubtitleLabel->visible()) {
+-    m_formSubtitleLabel->setPosition(
+-        (std::round(panelX + (panelWidth - m_formSubtitleLabel->width()) * 0.5f)), (headerY)
+-    );
+-    headerY += subtitleGap;
+-  }
+-  const float contentTop = panelY + panelTopPadding + headerBlockHeight;
+-
+-  if (m_panelDivider != nullptr)
+-    m_panelDivider->setVisible(false);
+-
++    if (frame) {
++      m_formSubtitleLabel->setPosition(
++          contentLeft + headerGlyphSize + Style::spaceLg(),
++          headerY + std::round((headerGlyphSize - m_formSubtitleLabel->height()) * 0.5f)
++      );
++    } else {
++      m_formSubtitleLabel->setPosition(
++          std::round(panelX + (panelWidth - m_formSubtitleLabel->width()) * 0.5f), headerY + headerGlyphBlock
++      );
++    }
++  }
++  const float contentTop =
++      frame ? headerY + headerGlyphSize + Style::scaled(26.0f) : panelY + panelTopPadding + headerBlockHeight;
++  m_panelDivider->setVisible(frame);
++  if (frame) {
++    m_panelDivider->setPosition(contentLeft, footerY - Style::scaled(22.0f));
++    m_panelDivider->setSize(contentWidth, 1.0f);
++    static_cast<RectNode*>(m_panelDivider)->setStyle(RoundedRectStyle{.fill = rgbHex(0x383737)});
++  }
++
++  m_loginPanel->setVisible(!frame);
+   m_loginPanel->setPosition((panelX), (panelY));
+   m_loginPanel->setSize(panelWidth, panelHeight);
+   m_loginPanel->setStyle(
+@@ -1285,8 +1358,10 @@
+   );
+
+   const float buttonWidth = Style::controlHeight();
+-  const float gap = Style::spaceSm();
+-  const float inputWidth = std::max(120.0f, contentWidth - buttonWidth - gap);
++  const float buttonInset = frame ? Style::scaled(5.0f) : 0.0f;
++  const float leading = frame ? Style::scaled(28.0f) : 0.0f;
++  const float trailing = buttonWidth + (frame ? buttonInset : Style::spaceSm());
++  const float inputWidth = std::max(120.0f, contentWidth - leading - trailing);
+
+   const float selectorH = Style::controlHeightSm();
+   const float schemeW = measureIconSelectorWidth(m_schemeSelectIcon, m_schemeSelectGlyph);
+@@ -1302,7 +1377,10 @@
+     m_schemeSelectArea->setVisible(false);
+     m_schemeSelectLabel->setVisible(false);
+   } else {
+-    if (m_schemeSelectorPosition == "top-left") {
++    if (frame && m_schemeSelectorPosition == "top-right") {
++      schemeX = contentLeft + contentWidth - schemeW;
++      schemeY = oy + edge + std::round((logoSize - selectorH) * 0.5f);
++    } else if (m_schemeSelectorPosition == "top-left") {
+       schemeX = ox + Style::spaceLg();
+       schemeY = oy + Style::spaceLg();
+     } else if (m_schemeSelectorPosition == "bottom-left") {
+@@ -1325,8 +1403,33 @@
+     m_schemeSelectLabel->setVisible(false);
+   }
+
+-  layoutPowerButtons(ox, oy, sw, sh);
+-  layoutClock(ox, oy, sw, sh, panelX, panelY, panelWidth, panelHeight);
++  if (frame && m_powerButtonsPosition == "bottom-right") {
++    layoutPowerButtons(ox, oy, sw - panelPadding + Style::spaceLg(), sh - edge + Style::spaceLg());
++  } else {
++    layoutPowerButtons(ox, oy, sw, sh);
++  }
++  if (frame && m_clockEnabled) {
++    const float margin = std::round(std::min(panelPadding, paperWidth * 0.075f));
++    const float x = ox + inset + margin;
++    const float timeSize = std::round(std::min({sw * 0.0715f, sh * 0.15f, Style::scaled(140.0f)}));
++    m_clockTimeLabel->setFontFamily("Maple Mono Light");
++    m_clockTimeLabel->setFontSize(timeSize);
++    m_clockDateLabel->setFontSize(std::clamp(timeSize * 0.155f, Style::scaled(16.0f), Style::scaled(22.0f)));
++    for (Label* line : {m_clockTimeLabel, m_clockDateLabel}) {
++      line->setVisible(!line->text().empty());
++      line->setColor(rgbHex(0xfffcf8));
++      line->setMaxWidth(paperWidth - margin * 2.0f);
++      line->measure(*renderer);
++    }
++    const float dateY = oy + sh - inset - margin - m_clockDateLabel->height();
++    m_clockDateLabel->setPosition(x, dateY);
++    m_clockTimeLabel->setPosition(x - std::round(timeSize * 0.05f), dateY - m_clockTimeLabel->height());
++  } else {
++    m_clockTimeLabel->setFontSize(Style::scaled(m_clockTimeFontSize));
++    m_clockDateLabel->setFontSize(Style::scaled(m_clockDateFontSize));
++    m_clockTimeLabel->setFontFamily("");
++    layoutClock(ox, oy, sw, sh, panelX, panelY, panelWidth, panelHeight);
++  }
+
+   if (!m_passwordVisible && showsUserDropdown()) {
+     layoutPanelUserSelector(contentLeft, contentTop, contentWidth, rowHeight);
+@@ -1349,13 +1452,17 @@
+   m_loginButton->setRadius(buttonRadius);
+   m_backButton->setRadius(buttonRadius);
+   m_passwordField->setVisible(showPasswordStep);
++  m_frameLock->setVisible(frame && showPasswordStep);
+   m_loginButton->setVisible(showPasswordStep);
+   m_backButton->setVisible(showBackButton);
+   if (showPasswordStep) {
+     if (showBackButton) {
+       const float backSize = Style::controlHeight();
+       m_backButton->setSize(backSize, backSize);
+-      m_backButton->setPosition((contentLeft), (panelY + panelPadding));
++      if (frame)
++        m_backButton->setPosition(contentLeft + contentWidth - backSize, headerY + (headerGlyphSize - backSize) / 2);
++      else
++        m_backButton->setPosition(contentLeft, panelY + panelPadding);
+       m_backButton->layout(*renderer);
+       if (Glyph* backGlyph = m_backButton->glyph()) {
+         (void)backGlyph->measure(*renderer);
+@@ -1368,12 +1475,28 @@
+       }
+     }
+
++    // Only the background extends behind the decoration and arrow. The
++    // native input, reveal affordance and submit button have separate hit areas.
++    const float fieldHeight = buttonWidth + 2.0f * buttonInset;
++    if (frame) {
++      m_frameLock->setGlyphSize(Style::scaled(17.0f));
++      m_frameLock->setColor(colorForRole(ColorRole::OnSurfaceVariant));
++      (void)m_frameLock->measure(*renderer);
++      const auto metrics = renderer->measureGlyph(m_frameLock->codepoint(), m_frameLock->fontSize());
++      m_frameLock->setPosition(
++          contentLeft + std::round((fieldHeight - metrics.left - metrics.right) * 0.5f),
++          contentTop + std::round((fieldHeight - metrics.top - metrics.bottom) * 0.5f)
++      );
++    }
++    m_passwordField->setBackgroundOutsets(leading, frame ? trailing : 0.0f);
++    m_passwordField->setControlHeight(fieldHeight);
++    m_passwordField->setFontSize(Style::scaled(frame ? 16.0f : 14.0f));
+     m_passwordField->setSize(inputWidth, 0.0f);
+-    m_passwordField->setPosition((contentLeft), (contentTop));
++    m_passwordField->setPosition(contentLeft + leading, contentTop);
+     m_passwordField->layout(*renderer);
+
+     m_loginButton->setSize(buttonWidth, Style::controlHeight());
+-    m_loginButton->setPosition((contentLeft + inputWidth + gap), (contentTop));
++    m_loginButton->setPosition(contentLeft + contentWidth - buttonWidth - buttonInset, contentTop + buttonInset);
+     m_loginButton->layout(*renderer);
+     if (Glyph* loginGlyph = m_loginButton->glyph()) {
+       (void)loginGlyph->measure(*renderer);
+@@ -1390,10 +1513,18 @@
+
+   const float sessionY = m_passwordVisible ? (contentTop + Style::controlHeight() + sessionRowGap)
+                                            : (contentTop + userBlockHeight + sessionRowGap);
+-  layoutPanelSessionSelector(contentLeft, sessionY, contentWidth, sessionRowH);
++  if (frame) {
++    const float maxWidth = contentWidth - 3.0f * (Style::controlHeight() + Style::spaceSm());
++    m_sessionSelectLabel->setMaxWidth(maxWidth);
++    m_sessionSelectLabel->measure(*renderer);
++    const float selectorWidth = std::min(maxWidth, m_sessionSelectLabel->width() + Style::scaled(72.0f));
++    layoutPanelSessionSelector(contentLeft - Style::spaceMd(), footerY, selectorWidth, Style::controlHeight());
++  } else {
++    layoutPanelSessionSelector(contentLeft, sessionY, contentWidth, sessionRowH);
++  }
+
+   if (hasStatus) {
+-    const float statusY = contentTop + contentBlockHeight + statusGap;
++    const float statusY = contentTop + (frame ? rowHeight : contentBlockHeight) + statusGap;
+     m_statusLabel->setVisible(true);
+     m_statusLabel->setPosition((contentLeft), (statusY));
+   } else {
+@@ -1990,6 +2121,16 @@
+ }
+
+ void GreeterSurface::applyConfiguredWallpaper() {
++  // The illustration belongs to the login layout. Leave the shell's synced files alone.
++  const auto artwork = paths::assetPath("wallpaper-ruins.jpg");
++  std::error_code ec;
++  if (std::filesystem::is_regular_file(artwork, ec)) {
++    clearWallpaperDisplay();
++    m_wallpaperPath = artwork.string();
++    m_hasWallpaper = true;
++    return;
++  }
++
+   if (!m_wallpaperAppearance.has_value()) {
+     clearWallpaperDisplay();
+     return;
+@@ -2015,6 +2156,24 @@
+     return;
+   }
+
++  // Use neutral surfaces for the default and synced palettes. Explicit alternate
++  // schemes remain available in the native palette menu.
++  const auto applyPalette = [&](Palette colors) {
++    if (isSyncedScheme(schemeIndex) || m_schemeNames[schemeIndex] == "Noctalia") {
++      colors.surface = rgbHex(0x232222);
++      colors.surfaceVariant = rgbHex(0x282727);
++      colors.onSurface = rgbHex(0xf7f6f5);
++      colors.onSurfaceVariant = rgbHex(0xc9c6c4);
++      colors.primary = rgbHex(0xffe3c7);
++      colors.onPrimary = kFrameSurface;
++      colors.outline = rgbHex(0x514f4e);
++      colors.secondary = rgbHex(0x403c39);
++      colors.onSecondary = rgbHex(0xfff1e4);
++      colors.error = rgbHex(0xff8984);
++      colors.onError = kFrameSurface;
++    }
++    setPalette(colors);
++  };
+   m_selectedScheme = schemeIndex;
+   if (isSyncedScheme(schemeIndex)) {
+     if (!m_syncedAppearance.has_value()) {
+@@ -2027,7 +2186,7 @@
+       return;
+     }
+
+-    setPalette(m_syncedAppearance->palette);
++    applyPalette(m_syncedAppearance->palette);
+     Style::setCornerRadiusScale(m_syncedAppearance->cornerRadiusScale);
+     if (m_renderContext != nullptr && !m_syncedAppearance->fontFamily.empty()) {
+       m_renderContext->setTextFontFamily(m_syncedAppearance->fontFamily);
+@@ -2037,7 +2196,9 @@
+   }
+
+   if (const auto* builtinPalette = noctalia::theme::findBuiltinPalette(m_schemeNames[schemeIndex])) {
+-    setPalette(builtinPalette->dark.palette);
++    applyPalette(builtinPalette->dark.palette);
++    if (m_renderContext != nullptr)
++      m_renderContext->setTextFontFamily("Adwaita Sans");
+   }
+   Style::setCornerRadiusScale(1.0f);
+   applyConfiguredWallpaper();
+@@ -2191,7 +2352,7 @@
+   m_clockEnabled = prefs.clockEnabled;
+   m_clockPosition = prefs.clockPosition;
+   m_clockTimeFormat = prefs.clockTimeFormat;
+-  m_clockDateFormat = prefs.clockDateFormat;
++  m_clockDateFormat = prefs.clockDateFormat == "%A, %x" ? "%A %d %B" : prefs.clockDateFormat;
+   m_clockTimeFontSize = prefs.clockTimeFontSize;
+   m_clockDateFontSize = prefs.clockDateFontSize;
+ }
+@@ -2612,8 +2773,8 @@
+
+   m_sessionSelectBox->setStyle(
+       RoundedRectStyle{
+-          .fill = active ? colorForRole(ColorRole::Secondary) : colorForRole(ColorRole::Surface),
+-          .border = active ? colorForRole(ColorRole::Primary) : colorForRole(ColorRole::Outline),
++          .fill = active ? colorForRole(ColorRole::Secondary) : rgba(0, 0, 0, 0),
++          .border = active ? colorForRole(ColorRole::Primary) : rgba(0, 0, 0, 0),
+           .fillMode = FillMode::Solid,
+           .radius = Style::scaledRadiusLg(),
+           .softness = 1.0f,
+@@ -3861,7 +4022,7 @@
+     names.push_back(session.name);
+   }
+   buildMenu(
+-      names, m_selectedSession, m_sessionSelectBox, /*upward=*/false,
++      names, m_selectedSession, m_sessionSelectBox, /*upward=*/m_frameLayout,
+       /*rightAlign=*/false, /*zBase=*/50, m_sessionMenuPanel, m_sessionMenuRows, m_sessionMenuLabels,
+       m_sessionMenuAreas, m_sessionMenuScroll, [this](std::size_t i) { selectSession(i); }
+   );
+--- a/src/greeter/greeter_surface.h
++++ b/src/greeter/greeter_surface.h
+@@ -205,6 +205,8 @@
+   float m_viewportWidth = 0.0f;
+   float m_viewportHeight = 0.0f;
+   bool m_outputViewportActive = false;
++  bool m_frameLayout = false;
++  Glyph* m_frameLock = nullptr;
+   Node* m_brandPane = nullptr;
+   ImageNode* m_bottomBrandLogo = nullptr;
+   Glyph* m_headerUserGlyph = nullptr;
+--- a/src/ui/controls/input.cpp
++++ b/src/ui/controls/input.cpp
+@@ -470,8 +470,8 @@
+   }
+
+   if (m_background != nullptr) {
+-    m_background->setPosition(0.0f, 0.0f);
+-    m_background->setSize(w, h);
++    m_background->setPosition(-m_backgroundLeft, 0.0f);
++    m_background->setSize(w + m_backgroundLeft + m_backgroundRight, h);
+   }
+
+   if (m_textViewport != nullptr) {
+--- a/src/ui/controls/input.h
++++ b/src/ui/controls/input.h
+@@ -28,6 +28,10 @@
+   void setPlaceholder(std::string_view placeholder);
+   void setFontSize(float size);
+   void setControlHeight(float height);
++  void setBackgroundOutsets(float left, float right) {
++    m_backgroundLeft = left;
++    m_backgroundRight = right;
++  }
+   void setPasswordMode(bool enabled);
+   void setInvalid(bool invalid);
+   void setEnabled(bool enabled);
+@@ -100,6 +104,8 @@
+
+   float m_fontSize = 14.0f;
+   float m_controlHeight = 36.0f;
++  float m_backgroundLeft = 0.0f;
++  float m_backgroundRight = 0.0f;
+   bool m_passwordMode = false;
+   bool m_revealPassword = false;
+   bool m_invalid = false;

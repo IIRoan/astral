@@ -52,6 +52,12 @@ Noctalia's built-in launcher shares the shell's theme and update lifecycle.
 See the [launcher guide](docs/launcher.md) for returning from an older image
 that used Vicinae.
 
+For an optional desktop setup, the [Astral plugin](desktop/noctalia/astral)
+adds the Inbox bar, Niri window actions and CPU power history. The
+[Solace theme](desktop/noctalia/solace) covers the desktop and lock screen.
+The [Frame greeter](desktop/noctalia/frame) has a separate installation guide
+for the login screen.
+
 The [Predator display profile](docs/display-color.md) corrects the SDR RGB
 range for the verified XB253Q unit, preserving shadow and highlight detail.
 It includes per-user override and disable instructions.
