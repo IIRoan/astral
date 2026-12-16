@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Build the Frame client for the image architecture. Keep the distribution's
+# greeter, compositor, session launcher and appearance sync tools installed.
+set -euo pipefail
+src="${SRCDIR:?}/desktop/noctalia"
+cache="$SRCDIR/cache/frame-1.7.3"
+out="${DESTDIR:?}/usr"
+frame="$out/libexec/astral/frame"
+share="$out/share/astral/noctalia"
+paper=/usr/share/astral/skel/Pictures/Wallpapers/wallpaper-ruins.jpg
+verify_only=yes bash "$src/frame/sources.sh" "$cache"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+tar --no-same-owner -xzf "$cache/upstream.tar.gz" --strip-components=1 -C "$work"
+(
+    cd "$work"
+    git apply --whitespace=error "$src/frame/frame.patch"
+    meson setup build --buildtype=release --prefix=/usr -Doptimization=2 -Db_lto=false
+    ninja -C build -j3 noctalia-greeter
+)
+install -Dpm0755 "$work/build/noctalia-greeter" "$frame/noctalia-greeter"
+install -Dpm0644 "$cache/wallpaper-ruins.jpg" "$DESTDIR$paper"
+install -d "$frame/assets"
+ln -s /usr/share/noctalia-greeter/assets/{fonts,noctalia.svg} "$paper" "$frame/assets/"
+install -Dpm0644 "$work/LICENSE" "$out/share/licenses/astral-frame/LICENSE"
+
+install -Dpm0644 -t "$share/astral" "$src"/astral/*.{luau,py,toml}
+install -Dpm0644 -t "$share/astral/fonts" "$src"/astral/fonts/{InterVariable.ttf,LICENSE.txt}
+install -Dpm0644 -t "$share" "$src/focus.toml" "$src"/solace/{Solace.json,frame-lock.svg,lockscreen.toml,vesktop.css,solace.kdl,solace.toml,layout.py}
+install -Dpm0644 -t "$out/libexec/astral" "$src/power/cpu_power.py"
+install -Dpm0644 -t "$out/lib/systemd/system" "$src/power/astral-cpu-power@.service"

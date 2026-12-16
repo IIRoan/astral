@@ -2,3 +2,4 @@
 set -euo pipefail
 
 bash "$SRCDIR/build-scripts/build-display-color"
+bash "$SRCDIR/build-scripts/build-noctalia"

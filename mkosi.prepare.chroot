@@ -3,6 +3,7 @@
 set -xeuo pipefail
 
 mkdir -p "${SRCDIR}/cache"
+bash "$SRCDIR/desktop/noctalia/frame/sources.sh" "$SRCDIR/cache/frame-1.7.3"
 
 if [ ! -e "${SRCDIR}/cache/flathub.flatpakrepo" ] ; then
 	curl --retry 3 --retry-delay 2 --retry-max-time 60 -fsSLo "${SRCDIR}/cache/flathub.flatpakrepo" "https://dl.flathub.org/repo/flathub.flatpakrepo"

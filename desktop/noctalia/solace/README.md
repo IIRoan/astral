@@ -6,7 +6,23 @@ share the [Solace palette](Solace.json). Inbox uses the light and dark
 and [Inter Variable](../astral/fonts/LICENSE.txt). The bar sets its own font
 so changing it leaves the [Frame greeter](../frame) and lock screen fonts alone.
 
-## Desktop
+## First login
+
+New Astral accounts get the [Niri layout](solace.kdl), [Noctalia profile](solace.toml),
+plugin, Solace palette and Ruins wallpaper automatically. Noctalia's settings
+and Niri's `local.kdl` take priority. System templates cover GTK, Foot, btop
+and Niri. Community templates depend on their availability and app-specific
+settings. First login requires no manual download.
+
+Niri starts [the layout helper](layout.py) with the active outputs. It renders
+private artwork under `$XDG_DATA_HOME/noctalia/solace` using a generic icon if
+the account has no portrait. It writes `zz-astral-frame.toml` in the user's
+Noctalia config directory. Remove the first comment to manage this file
+yourself. The layout refreshes on the next Niri session. If any display is
+smaller than 1280 × 720 logical pixels or outside the supported aspect ratios
+(1.59 to 1.90), Noctalia uses its regular lock screen for the session.
+
+## Manual setup for an older installation
 
 Copy `Solace.json` into `~/.config/noctalia/palettes/` and select **Solace**
 under custom palettes in Noctalia. Choose the Ruins image from
@@ -21,7 +37,7 @@ use [vesktop.css](vesktop.css) as a user template, output it to
 `$XDG_CONFIG_HOME/vesktop/themes/Solace.theme.css` and select Solace in Themes.
 Keep profile-specific paths in the local Noctalia configuration.
 
-## Command+L
+### Command+L on an older installation
 
 The shortcut calls Noctalia's session lock. Its wallpaper is generated once
 from the installed Frame artwork, Astral logo and local AccountsService avatar.

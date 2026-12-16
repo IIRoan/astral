@@ -9,19 +9,7 @@ work=$(mktemp -d "$cache/frame-1.7.2-XXXXXXXX")
 echo "Working directory: $work"
 cd "$work"
 test "$(/usr/bin/noctalia-greeter --version)" = "noctalia-greeter 1.7.2"
-fetch() {
-    local file=$1 digest=$2 url=$3
-    if [[ -n ${FRAME_SOURCES:-} ]]; then
-        cp -- "$FRAME_SOURCES/$file" "$file"
-    else
-        curl --fail --location --silent --show-error --retry 2 --max-time 120 --proto '=https' "$url" -o "$file"
-    fi
-    printf '%s  %s\n' "$digest" "$file" | sha256sum --check -
-}
-fetch upstream.tar.gz bec4e3bc62448ec46f39daf324245e4df9bcc4e4f1ae4b503d13d840bf99747b \
-    https://codeload.github.com/noctalia-dev/noctalia-greeter/tar.gz/refs/tags/v1.7.2
-fetch wallpaper-ruins.jpg 50a7788c5d54feeb2cbc0705eb4468a563e4a95e3dadcab16512cb1272079052 \
-    https://raw.githubusercontent.com/IIRoan/solace/a1759cc578427ee7504957ffea8afb8e0ed621ba/apps/web/public/assets/wallpaper-ruins.jpg
+bash "$here/sources.sh" "$work" 1.7.2
 
 mkdir tree
 tar --no-same-owner -xzf upstream.tar.gz --strip-components=1 -C tree

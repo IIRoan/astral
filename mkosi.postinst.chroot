@@ -11,7 +11,28 @@ satellite_version="$(rpm -q --qf '%{VERSION}' xwayland-satellite)"
 rpm --define "astral_satellite_version $satellite_version" --eval \
     '%{lua:if rpm.vercmp(rpm.expand("%{astral_satellite_version}"), "0.8.3") < 0 then error("Xwayland Satellite 0.8.3 or newer is required") end}'
 niri validate --config /usr/share/factory/etc/niri/config.kdl
-noctalia-greeter sessions | grep -Fqx Niri
+noctalia-greeter sessions | grep -Fx Niri
+/usr/libexec/astral/frame/noctalia-greeter sessions | grep -Fx Niri
+test -r /usr/libexec/astral/frame/assets/wallpaper-ruins.jpg
+test -r /usr/libexec/astral/frame/assets/fonts/tabler.ttf
+test -r /usr/libexec/astral/frame/assets/fonts/tabler.json
+test -r /usr/libexec/astral/frame/assets/noctalia.svg
+test -x /usr/libexec/astral/start-noctalia
+(
+    # Validate exactly the new account's links and merged defaults in the image.
+    check_home=$(mktemp -d)
+    trap 'rm -rf "$check_home"' EXIT
+    export HOME="$check_home"
+    export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state"
+    export XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
+    /usr/libexec/astral/chezmoi-init
+    test -r "$XDG_CONFIG_HOME/niri/solace.kdl"
+    test -r "$XDG_CONFIG_HOME/noctalia/palettes/Solace.json"
+    test -r "$XDG_CONFIG_HOME/noctalia/solace.toml"
+    niri validate --config "$XDG_CONFIG_HOME/niri/config.kdl"
+    noctalia plugins lint "$XDG_DATA_HOME/noctalia/plugins/astral"
+    noctalia config validate
+)
 stat /usr/libexec/astral/noctalia-greeter-guard
 stat /usr/libexec/astral/firmware-update-check
 test -x /usr/libexec/astral/update-health
@@ -76,6 +97,7 @@ ln -s fedora-release /usr/lib/system-release
 
 
 (
+    # shellcheck source=/dev/null
     . /usr/lib/os-release
     IMAGE_NAME="astral"
     HOME_URL="https://github.com/iiroan/astral"

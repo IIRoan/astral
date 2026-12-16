@@ -1,0 +1,20 @@
+// Mod+Slash still opens the shortcut list on demand.
+hotkey-overlay { skip-at-startup; }
+
+layout {
+    gaps 8
+    default-column-display "tabbed"
+    focus-ring {
+        on
+        width 4
+        active-color "#ffe0c2"
+        inactive-color "#0e0d0b"
+        urgent-color "#ff8984"
+    }
+    border { off; }
+}
+
+window-rule {
+    geometry-corner-radius 8
+    draw-border-with-background false
+}

@@ -63,24 +63,26 @@ History lives in memory and starts over after a reload, suspend or a long
 gap in the readings. Click the CPU, memory or temperature meter to open
 Noctalia’s System tab.
 
-The [optional sampler](../power/cpu_power.py) supports Intel `package-0` on
-Astral with systemd 253 or newer and a private group named after the login.
+The image starts the [sampler](../power/cpu_power.py) with the user manager
+on systems with an Intel `package-0` counter. It requires a private primary group
+named after the user with the same numeric ID (1000 or higher).
 Systemd opens the counter read-only and passes it to an unprivileged process.
-The process writes only rounded watts in `/run/astral-cpu-power-$USER/watts`
+The process writes only rounded watts in `/run/astral-cpu-power-$UID/watts`
 for that group. The raw sensor permissions stay unchanged.
 
-To install from the repository root on a compatible machine, review the
+On an older image without the service, review the
 [unit](../power/astral-cpu-power@.service) and sampler first.
 
 ```bash
 sudo install -D -m 0644 desktop/noctalia/power/cpu_power.py /usr/local/libexec/astral/cpu_power.py
-sudo install -m 0644 desktop/noctalia/power/astral-cpu-power@.service /etc/systemd/system/
+sed 's|/usr/libexec/astral/cpu_power.py|/usr/local/libexec/astral/cpu_power.py|g' \
+    desktop/noctalia/power/astral-cpu-power@.service | sudo tee /etc/systemd/system/astral-cpu-power@.service >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable --now "astral-cpu-power@$USER.service"
 cat "/run/astral-cpu-power-$USER/watts"   # first sample after two seconds
 ```
 
-To stop sampling and remove it from startup, run
+To remove that manual instance from startup, run
 `sudo systemctl disable --now "astral-cpu-power@$USER.service"`.
 The bar keeps the other meters and the profile switcher.
 
@@ -103,6 +105,9 @@ number. When displays share a number, the current display comes first.
 Check the connector shown on the row before pressing Enter.
 
 ## Try the local checkout
+
+New Astral accounts already have the plugin, bar and palette. These instructions
+are for development or older profiles without a plugin link.
 
 Tested with Noctalia 5.7.0, Niri 26.04 and Python 3. From the Astral repository
 root, make a [local plugin link](https://docs.noctalia.dev/noctalia/v5.7.0/plugins/development/workflow/)

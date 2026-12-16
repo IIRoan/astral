@@ -42,6 +42,28 @@ if [[ ! -f "${NIRI_SRC}" ]]; then
     exit 1
 fi
 
+# Only a clean home gets the new desktop profile. Existing accounts keep
+# their plugin choices, local overrides and Noctalia's saved GUI settings.
+share=/usr/share/astral/noctalia
+plugins="${XDG_DATA_HOME:-$HOME/.local/share}/noctalia/plugins"
+palettes="${CONFIG_HOME}/noctalia/palettes"
+fresh=true
+for file in "${CONFIG_HOME}"/niri/*.kdl "${CONFIG_HOME}"/noctalia/*.toml \
+            "${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml" \
+            "$plugins/astral" "$palettes/Solace.json"; do
+    if [[ -e "$file" || -L "$file" ]]; then
+        fresh=false
+        break
+    fi
+done
+if [[ $fresh == true ]]; then
+    mkdir -p "$plugins" "$palettes"
+    ln -sT "$share/astral" "$plugins/astral"
+    ln -sT "$share/Solace.json" "$palettes/Solace.json"
+    ln -sT "$share/solace.kdl" "${CONFIG_HOME}/niri/solace.kdl"
+    ln -sT "$share/solace.toml" "${CONFIG_HOME}/noctalia/solace.toml"
+fi
+
 if [[ ! -f "${NIRI_DST}" ]] || ! grep -Fq "${NIRI_MARKER}" "${NIRI_DST}"; then
     if [[ -e "${NIRI_DST}" ]]; then
         backup_existing "${NIRI_DST}" "${CONFIG_HOME}/niri/config.kdl.pre-astral"

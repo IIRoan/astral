@@ -1,12 +1,16 @@
 # Frame for Astral
 
-Frame is a local layout patch for [Noctalia Greeter 1.7.2](https://github.com/noctalia-dev/noctalia-greeter/tree/v1.7.2).
+Astral builds Frame from [Noctalia Greeter 1.7.3](https://github.com/noctalia-dev/noctalia-greeter/tree/v1.7.3) as part of the bootc image. The factory login manager launches it automatically. The image keeps the distribution's compositor, greeter and Niri session launcher. If the installed greeter version changes, an asset is missing or Frame exits with an error, the guard falls back to the packaged greeter. Both clients require a discoverable Niri session.
 It uses Astral's packaged logo and [Ruins from Solace](https://github.com/IIRoan/solace/blob/a1759cc578427ee7504957ffea8afb8e0ed621ba/apps/web/public/assets/wallpaper-ruins.jpg).
-The image is downloaded at build time. The installed greeter needs no network or access to the user's home directory. The optional [Solace desktop theme](../solace) reuses the installed image for the desktop and lock screen.
+The image is downloaded at build time. The installed greeter needs no network or access to the user's home directory. The [Solace desktop theme](../solace) reuses the installed image for the desktop and lock screen.
 
 The left pane fits the painting to each display and keeps its figure clear of the clock. The right pane uses Noctalia's account picker, password field, session chooser and power actions. Below 820 × 500 logical pixels the panel uses the upstream centered layout. The default and synced palettes get Frame's dark surfaces and warm accent. Other palettes remain selectable. The native greeter still reads synced preferences. Frame does not modify desktop wallpaper, lock screen, PAM, account selection, session launch code or the sync service.
 
-## Rebuild
+## Manual installation on a previous image with Greeter 1.7.2
+
+The following steps apply only to the earlier standalone installation on the pinned 1.7.2 image. Skip them on images that already ship Frame.
+
+### Rebuild
 
 Run from this directory on the matching Astral Fedora 45 image. The build downloads and checks the source archive and illustration, then compiles and runs 11 tests in rootless Podman with networking disabled. For offline rebuilds, set `FRAME_SOURCES` to an absolute directory containing `upstream.tar.gz` and `wallpaper-ruins.jpg` and use a local build image via `FRAME_IMAGE`.
 
@@ -23,7 +27,7 @@ pkexec /usr/bin/python3 -I "$PWD/install.py" install "$pkg" "$digest"
 
 The installer pins the tested Astral files and refuses to replace an existing installation. It writes the greeter under `/usr/local/bin/astral-frame`, copies the factory config to `/etc/greetd/astral-frame.toml` with only the greeter path changed, and adds `80-astral-frame.conf` to greetd's systemd overrides. It checks Niri discovery as the greeter user before activation. It reloads unit definitions and leaves the active login service running. The new configuration takes effect at the next normal boot.
 
-## Verify or roll back
+### Verify or roll back the standalone installation
 
 ```sh
 /usr/local/bin/astral-frame/guard --check

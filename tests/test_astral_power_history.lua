@@ -41,3 +41,29 @@ local third = history.summary(points, 60)
 assert(third.current == 0 and third.peak == 16 and third.scale == 20)
 assert(history.sampleAt(third, 1).watts == 0)
 print("Power history checks passed")
+
+-- Image-managed instances use the UID. Older installations use the login name.
+local available, latest
+package.loaded["./power_history.luau"] = history
+noctalia = {
+  getenv = function(key) return ({USER = "alex", XDG_RUNTIME_DIR = "/run/user/1001"})[key] end,
+  fileInfo = function(file)
+    if file == available then return {mtime = os.time()} end
+  end,
+  readFile = function(file) assert(file == available) return "13.5\n" end,
+  state = {
+    watch = function() end,
+    set = function(key, value) if key == "powerLatest" then latest = value end end,
+  },
+  setUpdateInterval = function() end,
+}
+dofile("desktop/noctalia/astral/power_service.luau")
+for _, id in ipairs({"1001", "alex"}) do
+  available = "/run/astral-cpu-power-" .. id .. "/watts"
+  onResume()
+  assert(latest.watts == 13.5)
+end
+available = nil
+update()
+assert(latest.watts == nil)
+print("Power service checks passed")

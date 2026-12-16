@@ -1,6 +1,9 @@
 -- Share one reading between all bars. Only send the full trace to an open panel.
 local history = require("./power_history.luau")
-local path = "/run/astral-cpu-power-" .. (noctalia.getenv("USER") or "") .. "/watts"
+-- Image instances follow user@UID.service. Earlier manual installs used the login name.
+local uid = string.match(noctalia.getenv("XDG_RUNTIME_DIR") or "", "^/run/user/(%d+)$")
+local path = uid and ("/run/astral-cpu-power-" .. uid .. "/watts")
+local manualPath = "/run/astral-cpu-power-" .. (noctalia.getenv("USER") or "") .. "/watts"
 local points = {}
 local visible = false
 
@@ -11,13 +14,18 @@ local function publish()
 end
 
 function update()
-  local info = noctalia.fileInfo(path)
+  local source = path or manualPath
+  local info = noctalia.fileInfo(source)
+  if not info and source ~= manualPath then
+    source = manualPath
+    info = noctalia.fileInfo(source)
+  end
   local stamp = info and info.mtime
   local now = os.time()
   local last = points[#points]
   if not info and not last then return end
   if last and last.at == stamp and math.abs(now - stamp) <= 6 then return end
-  local watts = info and tonumber(noctalia.readFile(path) or "")
+  local watts = info and tonumber(noctalia.readFile(source) or "")
   if history.append(points, now, stamp, watts) then publish() end
 end
 

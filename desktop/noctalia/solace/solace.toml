@@ -1,0 +1,29 @@
+# Image defaults. Noctalia's GUI settings take precedence.
+[include]
+files = ["/usr/share/astral/noctalia/focus.toml"]
+
+[plugins]
+enabled = ["iiroan/astral"]
+
+[theme]
+mode = "dark"
+source = "custom"
+custom_palette = "Solace"
+
+[theme.templates]
+builtin_ids = ["btop", "foot", "gtk3", "gtk4", "niri"]
+enable_builtin_templates = true
+community_ids = ["zen-browser", "zed", "discord", "starship"]
+enable_community_templates = true
+
+[theme.templates.user.solace_vesktop]
+input_path = "/usr/share/astral/noctalia/vesktop.css"
+output_path = "$XDG_CONFIG_HOME/vesktop/themes/Solace.theme.css"
+requires_path = "$XDG_CONFIG_HOME/vesktop/themes"
+
+[shell]
+font_family = "Adwaita Sans"
+setup_wizard_enabled = false
+
+[wallpaper.default]
+path = "/usr/share/astral/skel/Pictures/Wallpapers/wallpaper-ruins.jpg"

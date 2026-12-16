@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +11,21 @@ from desktop.noctalia.power import cpu_power
 
 
 class PackagePowerTests(unittest.TestCase):
+    def test_only_desktop_users_with_private_groups_and_a_package_sensor(self):
+        user = SimpleNamespace(pw_name="alex", pw_uid=1000, pw_gid=1000)
+        group = SimpleNamespace(gr_name="alex", gr_mem=[])
+        with tempfile.TemporaryDirectory() as tmp, patch.object(cpu_power, "PACKAGE", tmp), \
+                patch.object(cpu_power.pwd, "getpwuid", return_value=user), \
+                patch.object(cpu_power.pwd, "getpwall", return_value=[user]), \
+                patch.object(cpu_power.grp, "getgrgid", return_value=group):
+            self.assertFalse(cpu_power.eligible(1000))
+            Path(tmp, "name").write_text("package-0\n")
+            self.assertTrue(cpu_power.eligible(1000))
+            self.assertFalse(cpu_power.eligible(999))
+            self.assertFalse(cpu_power.eligible(1001))
+            group.gr_mem.append("other")
+            self.assertFalse(cpu_power.eligible(1000))
+
     def test_microjoules_over_actual_elapsed_time(self):
         self.assertEqual(cpu_power.average_watts(100, 30_000_100, 2.5, 10**11), 12)
         self.assertEqual(cpu_power.average_watts(42, 42, 2, 10**11), 0)

@@ -9,7 +9,7 @@ top of Zirconium's container-focused image foundation.
 
 ## Included
 
-- Niri with Noctalia v5 and Noctalia Greeter.
+- Niri with the Astral Focus bar, Solace theme and Frame login screen.
 - Rootless Podman with Docker CLI compatibility.
 - `docker compose` backed by `podman-compose`, with the Podman user socket
   enabled for Docker API-compatible tools.
@@ -52,11 +52,17 @@ Noctalia's built-in launcher shares the shell's theme and update lifecycle.
 See the [launcher guide](docs/launcher.md) for returning from an older image
 that used Vicinae.
 
-For an optional desktop setup, the [Astral plugin](desktop/noctalia/astral)
-adds the Inbox bar, Niri window actions and CPU power history. The
-[Solace theme](desktop/noctalia/solace) covers the desktop and lock screen.
-The [Frame greeter](desktop/noctalia/frame) has a separate installation guide
-for the login screen.
+On a fresh installation, the image provides the [Frame greeter](desktop/noctalia/frame).
+At first login Astral configures Niri and enables the [Astral plugin](desktop/noctalia/astral)
+with the Focus bar's Inbox styling, numbered workspaces and performance meters.
+The [Solace theme](desktop/noctalia/solace) sets the window styling, panels,
+Ruins wallpaper and lock screen. No repository checkout or manual plugin install
+is needed. Live CPU watts appear on supported Intel systems.
+
+The desktop profile is added only for new homes without existing Niri or Noctalia
+settings. Astral keeps the image files under `/usr/share/astral/noctalia` and
+links them into the user's configuration and plugin directory. Use Noctalia
+Settings and `~/.config/niri/local.kdl` to override those defaults.
 
 The [Predator display profile](docs/display-color.md) corrects the SDR RGB
 range for the verified XB253Q unit, preserving shadow and highlight detail.

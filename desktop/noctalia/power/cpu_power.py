@@ -1,11 +1,30 @@
 """Publish the CPU package's average watts from a read-only systemd descriptor."""
 
+import grp
 import os
+import pwd
+import sys
 import time
+from pathlib import Path
 
 
 PACKAGE = "/sys/class/powercap/intel-rapl:0"
 INTERVAL = 2
+
+
+def eligible(gid):
+    """Only publish to a local desktop user's matching private group."""
+    if gid < 1000:
+        return False
+    try:
+        user = pwd.getpwuid(gid)
+        group = grp.getgrgid(gid)
+        return (user.pw_gid == gid and group.gr_name == user.pw_name
+                and all(name == user.pw_name for name in group.gr_mem)
+                and all(p.pw_uid == gid for p in pwd.getpwall() if p.pw_gid == gid)
+                and Path(PACKAGE, "name").read_text().strip() == "package-0")
+    except (KeyError, OSError):
+        return False
 
 
 def average_watts(previous, current, elapsed, modulus):
@@ -49,4 +68,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--eligible"]:
+        sys.exit(0 if eligible(os.getgid()) else 1)
     main()

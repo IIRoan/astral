@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# The compositor knows the active output names and sizes only after it starts.
+share=/usr/share/astral/noctalia
+profile="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia/solace.toml"
+if [[ "$profile" -ef "$share/solace.toml" ]]; then
+    /usr/bin/python3 -ISB "$share/layout.py" ||
+        echo "Astral could not prepare the Frame layout, starting Noctalia with the available settings" >&2
+fi
+exec /usr/bin/noctalia

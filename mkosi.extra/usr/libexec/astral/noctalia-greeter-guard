@@ -2,6 +2,7 @@
 set -eu
 
 GREETER=/usr/bin/noctalia-greeter
+FRAME=/usr/libexec/astral/frame/noctalia-greeter
 EXPECTED_SESSION=Niri
 MAX_ATTEMPTS=10
 
@@ -9,6 +10,17 @@ attempt=1
 while [ "${attempt}" -le "${MAX_ATTEMPTS}" ]; do
     sessions="$(${GREETER} sessions 2>&1 || true)"
     if printf '%s\n' "${sessions}" | grep -Fxiq "${EXPECTED_SESSION}"; then
+        # Keep the distribution's compositor, session discovery and stock client.
+        if [ -x "$FRAME" ] && [ -r "${FRAME%/*}/assets/wallpaper-ruins.jpg" ] &&
+           [ -r "${FRAME%/*}/assets/fonts/tabler.ttf" ] && [ -r "${FRAME%/*}/assets/fonts/tabler.json" ] &&
+           [ -r "${FRAME%/*}/assets/noctalia.svg" ] &&
+           [ "$("$GREETER" --version)" = "noctalia-greeter 1.7.3" ] &&
+           "$FRAME" sessions | grep -Fxiq "$EXPECTED_SESSION"; then
+            if "$FRAME" "$@"; then
+                exit 0
+            fi
+            logger -t astral-greeter-guard "Frame exited with an error, using the stock greeter" || :
+        fi
         exec "${GREETER}" "$@"
     fi
 
