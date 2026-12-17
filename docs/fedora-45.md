@@ -141,6 +141,30 @@ offline from the verified source. The installer payload remains the original
 digest. Artifact metadata records the build recipe hash and local build image
 ID, and the artifact also includes the build manifest.
 
+## Production installer
+
+Run `gh workflow run build-disk.yml --ref main` to build the installer for the
+current signed release. The ISO boots into the graphical Anaconda installer.
+Each successful production ISO build automatically
+publishes to Cloudflare R2 when configured. The nightly container build does
+not trigger an ISO build. Branch builds and builds with an explicit digest
+only produce the seven-day GitHub artifact.
+
+For the first publication, create an `iso-production` GitHub environment
+restricted to the `main` branch. Set environment variables `R2_ACCOUNT_ID`
+and `R2_KEY` (the public ISO filename). Store the bucket's object read/write
+credentials as environment secrets `R2_ACCESS_KEY_ID` and
+`R2_SECRET_ACCESS_KEY`. Each publication replaces the same ISO and checksum
+without archiving older copies. Set the repository variable `ISO_R2_BUCKET` to the
+bucket name to enable publication.
+Removing this variable pauses publication while keeping ISO builds available.
+
+The upload job checks the production digest again and verifies the local
+SHA-256 before replacing the ISO. It checks the remote size, multipart ETag
+and SHA-256 metadata before publishing `<filename>.sha256`. If publishing
+fails, the GitHub artifact remains available. Re-run the failed job while
+the source still matches `latest`, or start a fresh production build.
+
 ## Validation and rollback
 
 Check `df -h /boot` before staging and leave room for the new image's kernel
