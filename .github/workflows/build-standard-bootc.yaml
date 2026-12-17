@@ -45,10 +45,14 @@ jobs:
       contents: read
     steps:
       - uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365 # v7.0.1
-      - name: Install native display-protocol test dependencies
+      - name: Install desktop test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential pkg-config libwayland-dev libwayland-bin
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libwayland-dev libwayland-bin luajit
+      - name: Check battery and CPU power widgets
+        run: |
+          luajit tests/test_astral_charge.lua
+          luajit tests/test_astral_power_history.lua
       - name: Check update and recovery behavior
         run: python3 -m unittest discover -s tests -v
       - name: Check greeter authorization boundaries

@@ -8,5 +8,7 @@ Before=graphical-session.target xdg-desktop-autostart.target
 [Service]
 Slice=session.slice
 Type=notify
+# The user manager can outlive a previous Niri login.
+UnsetEnvironment=NIRI_CONFIG NIRI_SOCKET NOCTALIA_CONFIG_HOME NOCTALIA_DATA_HOME NOCTALIA_STATE_HOME ASTRAL_SESSION
 ExecStartPre=/usr/libexec/astral/desktop-profile
 ExecStart=/usr/libexec/astral/start-niri

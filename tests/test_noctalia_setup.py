@@ -136,12 +136,22 @@ case "$2" in
 esac
 """)
         calls = self.home / "calls"
-        launcher = HELPERS / "session"
-        result = subprocess.run([launcher], env=dict(self.env, inactive="0"), capture_output=True)
+        launcher = [HELPERS / "session", "--login"]
+        result = subprocess.run(launcher, env=dict(self.env, inactive="0"), capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(len(calls.read_text().splitlines()), 1)
-        subprocess.run([launcher], env=dict(self.env, inactive="1"), check=True)
+        script(self.home / "dbus-update-activation-environment", 'echo "$*" > "$HOME/dbus"')
+        env = dict(self.env, inactive="1", QT_IM_MODULE="fcitx", GTK_IM_MODULE="",
+                   XMODIFIERS="@im=fcitx", FREETYPE_PROPERTIES="cff:no-stem-darkening=0",
+                   DOCKER_HOST="unix:///run/user/1000/podman/podman.sock", EDITOR="vim", LC_TIME="C",
+                   NIRI_CONFIG="/other", NOCTALIA_CONFIG_HOME="/other", UNRELATED="ignore")
+        subprocess.run(launcher, env=env, check=True)
         actions = calls.read_text()
+        imported = next(line for line in actions.splitlines() if "import-environment" in line).split()[2:]
+        self.assertEqual(imported, (self.home / "dbus").read_text().split())
+        self.assertTrue({"QT_IM_MODULE", "GTK_IM_MODULE", "XMODIFIERS", "FREETYPE_PROPERTIES",
+                         "DOCKER_HOST", "LC_TIME", "EDITOR"}.issubset(imported))
+        self.assertFalse({"NIRI_CONFIG", "NOCTALIA_CONFIG_HOME", "UNRELATED"}.intersection(imported))
         self.assertIn("--wait start astral-niri.service", actions)
         self.assertNotIn("start niri.service", actions)
         self.assertNotIn("NIRI_CONFIG", actions)
@@ -154,6 +164,35 @@ esac
         for file in ["chezmoi-update.timer", "chezmoi-update.service"]:
             self.assertIn("ConditionPathExists=%h/.config/astral/chezmoi/automatic",
                           (USR / "lib/systemd/user" / file).read_text())
+
+    def test_start_niri_selects_private_profile_even_with_existing_config(self):
+        niri = script(self.home / "niri", 'printf "%s\\n" "$@"')
+        wrapper = (HELPERS / "start-niri").read_text().replace("/usr/bin/niri", str(niri))
+        custom = self.home / "custom config"
+        result = subprocess.check_output(["bash", "-c", wrapper], text=True,
+                                         env=dict(self.env, XDG_CONFIG_HOME=str(custom), NIRI_CONFIG="/other"))
+        self.assertEqual(result.splitlines(), ["--session", "--config",
+                                                str(custom / "astral/desktop/niri/config.kdl")])
+
+    def test_failed_start_offers_recovery_and_still_cleans_up(self):
+        script(self.home / "systemctl", """
+echo "$*" >> "$HOME/calls"
+case "$2" in
+    is-active|--wait) exit 1;;
+    is-failed) exit "$failed";;
+esac
+""")
+        script(self.home / "dbus-update-activation-environment", "exit 0")
+        compositor = script(self.home / "compositor", 'echo "$GREETER_BIN $*"')
+        launcher = (HELPERS / "session").read_text().replace("/usr/bin/noctalia-greeter-compositor",
+                                                           str(compositor))
+        for failed, expected in [("0", True), ("1", False)]:
+            result = subprocess.run(["bash", "-c", launcher, "session", "--login"], text=True,
+                                    env=dict(self.env, failed=failed), capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual("Choose Niri at login" in result.stdout, expected)
+            self.assertEqual("journalctl --user" in result.stdout, expected)
+            self.assertIn("unset-environment", (self.home / "calls").read_text().splitlines()[-1])
 
     def test_shared_updates_require_consent_and_skip_unmanaged_files(self):
         unit = (USR / "lib/systemd/user/chezmoi-update.service").read_text()
@@ -200,12 +239,21 @@ esac
             return subprocess.check_output(["sh", "-c", guard, "guard", "--session", session],
                                            env=dict(self.env, version=version), text=True)
 
+        def check(version="1.7.3"):
+            result = subprocess.run(["sh", "-c", guard, "guard", "--check"],
+                                    env=dict(self.env, version=version), capture_output=True)
+            self.assertEqual(result.stdout, b"")  # Never launch a client during a build.
+            return result.returncode
+
+        self.assertEqual(check(), 0)
+        self.assertNotEqual(check("1.8.0"), 0)
         stock = f"{self.home}/noctalia-greeter --session Niri\n"
         self.assertEqual(launch(), f"{frame}/noctalia-greeter --session Niri\n")
         for name in ("Astral", "Plasma"):
             self.assertEqual(launch(session=name), f"{frame}/noctalia-greeter --session {name}\n")
         self.assertEqual(launch("1.8.0"), stock)
         paper.unlink()
+        self.assertNotEqual(check(), 0)
         self.assertEqual(launch(), stock)
         paper.touch()
         script(frame / "noctalia-greeter", 'if [ "$1" = sessions ]; then echo Niri; else exit 2; fi')
@@ -235,6 +283,7 @@ class FrameLayoutTests(unittest.TestCase):
                 svg = layout.artwork("A&B", home / "absent")
                 ElementTree.fromstring(svg)
                 self.assertIn("A&amp;B", svg)
+                self.assertIn(">Astral</text>", svg)
                 self.assertNotIn("{{", svg)
                 widgets = data["lockscreen_widgets"]
                 self.assertEqual(len(widgets["widget_order"]), 6)

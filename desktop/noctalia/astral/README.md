@@ -159,6 +159,7 @@ noctalia plugins lint desktop/noctalia/astral
 luajit tests/test_astral_charge.lua
 luajit tests/test_astral_power_history.lua
 python3 -B -m unittest discover -s tests -p 'test_astral_*.py' -v
+python3 -B -m unittest discover -s tests -p 'test_noctalia_setup.py' -v
 ```
 
 The unit tests use scripted compositor replies. For a live check, open two

@@ -2,25 +2,55 @@
 # Keep the lifecycle of niri-session, with a separate user unit so another
 # session's niri.service overrides and Waybar dependencies stay out of Astral.
 set -eu
+# Match niri-session's login shell so Fedora's profile.d and the user's
+# login profile run before we select the desktop environment variables.
+if [[ ${1:-} != --login && -n ${SHELL:-} && ${SHELL##*/} != @(false|nologin) ]] &&
+    grep -Fxq -- "$SHELL" /etc/shells; then
+    exec -l "$SHELL" -c 'exec /usr/libexec/astral/session --login'
+fi
+
 if systemctl --user is-active --quiet graphical-session.target niri.service astral-niri.service; then
     echo "A graphical session is already running for this user." >&2
     exit 1
 fi
 
 export XDG_CURRENT_DESKTOP=niri XDG_SESSION_DESKTOP=astral XDG_SESSION_TYPE=wayland
-# Only pass through the session context. Never import another session's
-# NIRI_CONFIG, socket, or shell-specific Noctalia settings.
+# Keep compositor sockets, shell overrides and unrelated login variables
+# out of the shared user manager. An empty GTK_IM_MODULE is intentional.
 keys=(XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE)
-for key in XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_DIRS XDG_SEAT XDG_VTNR XDG_SESSION_ID PATH; do
-    if [[ -n ${!key:-} ]]; then
+for key in XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_DIRS \
+    XDG_SEAT XDG_VTNR XDG_SESSION_ID PATH EDITOR VISUAL LANG LANGUAGE "${!LC_@}" \
+    IMSETTINGS_MODULE GLFW_IM_MODULE SDL_IM_MODULE QT_IM_MODULE INPUT_METHOD \
+    XMODIFIERS GTK_IM_MODULE DOCKER_HOST FREETYPE_PROPERTIES; do
+    if [[ -v $key ]]; then
         keys+=("$key")
     fi
 done
 systemctl --user import-environment "${keys[@]}"
+if command -v dbus-update-activation-environment >/dev/null; then
+    dbus-update-activation-environment "${keys[@]}" ||
+        echo "Astral could not update the D-Bus activation environment" >&2
+fi
 
 finish() {
     systemctl --user start --job-mode=replace-irreversibly niri-shutdown.target || true
     systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP NIRI_SOCKET
 }
 trap finish EXIT
-systemctl --user --wait start astral-niri.service
+if ! systemctl --user --wait start astral-niri.service; then
+    # There is no desktop to receive a notification on profile failure.
+    # Reuse the packaged compositor as the logged-in user for one message.
+    if systemctl --user is-failed --quiet astral-niri.service; then
+        GREETER_BIN=/usr/bin/foot /usr/bin/noctalia-greeter-compositor -- \
+            --config=/usr/share/astral/recovery.ini \
+            /usr/bin/bash --noprofile --norc -c '
+                printf "\033[1;33mAstral could not start\033[0m\n\n"
+                printf "Choose Niri at login to use your usual desktop.\n"
+                printf "Check that Astral profile directories are writable and are not symlinks.\n\n"
+                printf "For details, run the following command after signing in.\n"
+                printf "  journalctl --user -b -u astral-niri.service\n\n"
+                read -r -s -t 60 -p "Press Enter to return to login, or wait one minute. "
+            '
+    fi
+    exit 1
+fi

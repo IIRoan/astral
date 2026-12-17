@@ -18,11 +18,10 @@ for greeter in /usr/bin/noctalia-greeter /usr/libexec/astral/frame/noctalia-gree
     "$greeter" sessions | grep -Fx Niri
     "$greeter" sessions | grep -Fx Astral
 done
+/usr/libexec/astral/noctalia-greeter-guard --check
+test -x /usr/bin/noctalia-greeter-compositor
+foot --check-config --config=/usr/share/astral/recovery.ini
 test -x /usr/libexec/astral/start-niri
-test -r /usr/libexec/astral/frame/assets/wallpaper-ruins.jpg
-test -r /usr/libexec/astral/frame/assets/fonts/tabler.ttf
-test -r /usr/libexec/astral/frame/assets/fonts/tabler.json
-test -r /usr/libexec/astral/frame/assets/noctalia.svg
 test -x /usr/libexec/astral/start-noctalia
 (
     # Validate exactly the new account's links and merged defaults in the image.

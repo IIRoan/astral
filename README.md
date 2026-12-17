@@ -38,8 +38,8 @@ to check container networking and local login overrides before updating.
 
 The [Frame greeter](desktop/noctalia/frame) defaults to **Astral**. Use the
 session selector below the password field to choose **Niri** or another
-installed session. Log out to switch back. Existing local greeter configuration
-takes precedence.
+installed session. Log out to switch back. The factory greetd command sets
+the initial selection to Astral. A local greetd override can change it.
 
 Astral starts Niri with a separate profile on the first login for each user.
 It enables the [Focus bar](desktop/noctalia/astral), numbered workspaces,
@@ -75,6 +75,26 @@ Astral links its defaults from `/usr/share/astral/noctalia`. Use Noctalia
 Settings or `local.kdl` for personal changes. Login leaves shared app settings
 alone. App templates and automatic chezmoi updates are opt-in and can affect
 other sessions. See the [launcher guide](docs/launcher.md) for older images.
+
+For **ordinary Niri**, an existing `~/.config/niri/config.kdl` stays in
+control. On a clean account Niri uses `/etc/niri/config.kdl`, which reads
+`/etc/niri/local.kdl` for system overrides. To keep the system defaults
+and add personal overrides, create `~/.config/niri/config.kdl` with these
+lines if it does not already exist. Then edit `~/.config/niri/local.kdl`.
+
+```kdl
+include "/etc/niri/config.kdl"
+include optional=true "local.kdl"
+```
+
+### If Astral cannot start
+
+Press Enter on the recovery screen and choose **Niri** at login.
+Run `journalctl --user -b -u astral-niri.service` to find the failing path.
+Astral needs writable directories under `astral/desktop` in your configuration,
+data and state locations. Setup refuses symlinks for these directories to
+protect redirected files. Individual configuration files may be symlinks.
+Check the link target and back up your settings before changing any paths.
 
 The [Predator display profile](docs/display-color.md) corrects the SDR RGB
 range for the verified XB253Q unit, preserving shadow and highlight detail.

@@ -1,3 +1,4 @@
 // Astral system default. ~/.config/niri/config.kdl takes precedence when present.
-// Personal overrides: ~/.config/niri/local.kdl or /etc/niri/local.kdl
+// System overrides go in /etc/niri/local.kdl. For personal overrides, create
+// ~/.config/niri/config.kdl and include this file there before your changes.
 include "/usr/share/astral/dotfiles/system/niri/astral.kdl"
