@@ -9,7 +9,7 @@ top of Zirconium's container-focused image foundation.
 
 ## Included
 
-- Niri with Noctalia v5 and Noctalia Greeter.
+- Niri with the Astral Focus bar, Solace theme and Frame login screen.
 - Rootless Podman with Docker CLI compatibility.
 - `docker compose` backed by `podman-compose`, with the Podman user socket
   enabled for Docker API-compatible tools.
@@ -20,7 +20,12 @@ top of Zirconium's container-focused image foundation.
 
 ## Install
 
-Switch an existing Fedora Atomic installation to Astral:
+The standard image ships **Astral** and **Niri**. An OS image switch changes
+which desktops are installed. GNOME and KDE Plasma are available at login
+only when installed in the target system. Their settings alone cannot provide
+a working session.
+
+To switch an existing Fedora Atomic installation to Astral, run
 
 ```bash
 sudo bootc switch ghcr.io/iiroan/astral:latest
@@ -31,7 +36,17 @@ to check container networking and local login overrides before updating.
 
 ## Desktop Defaults
 
-Astral starts Noctalia directly from Niri and reserves these shortcuts:
+The [Frame greeter](desktop/noctalia/frame) defaults to **Astral**. Use the
+session selector below the password field to choose **Niri** or another
+installed session. Log out to switch back. The factory greetd command sets
+the initial selection to Astral. A local greetd override can change it.
+
+Astral starts Niri with a separate profile on the first login for each user.
+It enables the [Focus bar](desktop/noctalia/astral), numbered workspaces,
+performance meters, [Solace](desktop/noctalia/solace), Ruins wallpaper and
+Frame lock screen. CPU watts appear on supported Intel systems.
+
+### Shortcuts
 
 | Shortcut | Action |
 | --- | --- |
@@ -43,14 +58,43 @@ Astral starts Noctalia directly from Niri and reserves these shortcuts:
 | `Mod+T` | Terminal |
 | `Mod+E` | File manager |
 
-Put personal Niri overrides in `~/.config/niri/local.kdl` or system-wide
-overrides in `/etc/niri/local.kdl`. Curated Noctalia defaults live in
-`~/.config/noctalia/config.toml`; GUI changes are stored separately by
-Noctalia under `~/.local/state/noctalia/`.
+### Profile locations
 
-Noctalia's built-in launcher shares the shell's theme and update lifecycle.
-See the [launcher guide](docs/launcher.md) for returning from an older image
-that used Vicinae.
+The Astral session keeps its settings separate even for users who already
+have a Niri or Noctalia configuration. These paths follow the XDG base directories.
+
+| Setting | Default path |
+| --- | --- |
+| Astral Niri overrides | `~/.config/astral/desktop/niri/local.kdl` |
+| Astral Noctalia configuration | `~/.config/astral/desktop/noctalia/` |
+| Astral Noctalia GUI settings | `~/.local/state/astral/desktop/noctalia/settings.toml` |
+| Astral plugins and lock artwork | `~/.local/share/astral/desktop/noctalia/` |
+| Ordinary Niri and Noctalia | `~/.config/niri/` and `~/.config/noctalia/` |
+
+Astral links its defaults from `/usr/share/astral/noctalia`. Use Noctalia
+Settings or `local.kdl` for personal changes. Login leaves shared app settings
+alone. App templates and automatic chezmoi updates are opt-in and can affect
+other sessions. See the [launcher guide](docs/launcher.md) for older images.
+
+For **ordinary Niri**, an existing `~/.config/niri/config.kdl` stays in
+control. On a clean account Niri uses `/etc/niri/config.kdl`, which reads
+`/etc/niri/local.kdl` for system overrides. To keep the system defaults
+and add personal overrides, create `~/.config/niri/config.kdl` with these
+lines if it does not already exist. Then edit `~/.config/niri/local.kdl`.
+
+```kdl
+include "/etc/niri/config.kdl"
+include optional=true "local.kdl"
+```
+
+### If Astral cannot start
+
+Press Enter on the recovery screen and choose **Niri** at login.
+Run `journalctl --user -b -u astral-niri.service` to find the failing path.
+Astral needs writable directories under `astral/desktop` in your configuration,
+data and state locations. Setup refuses symlinks for these directories to
+protect redirected files. Individual configuration files may be symlinks.
+Check the link target and back up your settings before changing any paths.
 
 The [Predator display profile](docs/display-color.md) corrects the SDR RGB
 range for the verified XB253Q unit, preserving shadow and highlight detail.

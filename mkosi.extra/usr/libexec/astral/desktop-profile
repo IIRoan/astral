@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Seed only Astral's private profile. A missing link can be recreated on a
+# later login. Existing files and links, including dangling links, are owned
+# by the user and must never be replaced.
+set -euo pipefail
+umask 077
+share=/usr/share/astral/noctalia
+
+profile_dir() {
+    local dir=$1 part
+    shift
+    for part in astral desktop "$@"; do
+        dir="$dir/$part"
+        if [[ -L $dir ]]; then
+            echo "Astral cannot use a symlink as a profile directory: $dir" >&2
+            exit 1
+        fi
+        mkdir -p "$dir" || return 1
+    done
+    printf '%s\n' "$dir"
+}
+
+link_default() {
+    if [[ ! -e $2 && ! -L $2 ]]; then
+        ln -sT "$1" "$2"
+    fi
+}
+
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+niri=$(profile_dir "$config" niri)
+palettes=$(profile_dir "$config" noctalia palettes)
+plugins=$(profile_dir "${XDG_DATA_HOME:-$HOME/.local/share}" noctalia plugins)
+profile_dir "${XDG_DATA_HOME:-$HOME/.local/share}" noctalia solace >/dev/null
+profile_dir "${XDG_STATE_HOME:-$HOME/.local/state}" noctalia >/dev/null
+link_default "$share/solace.kdl" "$niri/config.kdl"
+link_default "$share/solace.toml" "${palettes%/*}/config.toml"
+link_default "$share/Solace.json" "$palettes/Solace.json"
+link_default "$share/astral" "$plugins/astral"

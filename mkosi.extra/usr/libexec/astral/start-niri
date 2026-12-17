@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Override any NIRI_CONFIG set for an ordinary Niri session only for this process.
+exec /usr/bin/niri --session --config "${XDG_CONFIG_HOME:-$HOME/.config}/astral/desktop/niri/config.kdl"

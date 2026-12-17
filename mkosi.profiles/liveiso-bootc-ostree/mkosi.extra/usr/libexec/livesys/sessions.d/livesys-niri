@@ -9,11 +9,11 @@ tee /etc/greetd/config.toml <<'EOF'
 vt = 1
 
 [default_session]
-command = "niri-session -l"
+command = "/usr/libexec/astral/session"
 user = "liveuser"
 
 [initial_session]
-command = "niri-session -l"
+command = "/usr/libexec/astral/session"
 user = "liveuser"
 EOF
 systemctl restart greetd

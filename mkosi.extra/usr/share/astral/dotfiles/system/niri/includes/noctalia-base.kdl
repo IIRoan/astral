@@ -15,4 +15,4 @@ switch-events {
     lid-close { spawn "noctalia" "msg" "session" "lock"; }
 }
 
-spawn-at-startup "noctalia"
+spawn-at-startup "/usr/libexec/astral/start-noctalia"

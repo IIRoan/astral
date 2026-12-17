@@ -2,7 +2,7 @@
 # Do not pin [appearance.palette] or wallpaper paths — those come from
 # Noctalia Shell via sync.toml after first login.
 [session]
-default = "niri"
+default = "astral"
 
 [appearance]
 scheme = "Synced"

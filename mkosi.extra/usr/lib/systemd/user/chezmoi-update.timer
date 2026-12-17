@@ -1,7 +1,7 @@
 [Unit]
 Description=Timer for Chezmoi Update
-# Only run after first-login seeding has succeeded
-ConditionPathExists=%h/.config/astral/chezmoi/applied
+# Older images enabled this timer for everyone. Require explicit consent.
+ConditionPathExists=%h/.config/astral/chezmoi/automatic
 
 [Timer]
 OnBootSec=5m

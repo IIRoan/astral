@@ -2,13 +2,44 @@
 set -eu
 
 GREETER=/usr/bin/noctalia-greeter
+FRAME=/usr/libexec/astral/frame/noctalia-greeter
 EXPECTED_SESSION=Niri
 MAX_ATTEMPTS=10
+
+# Check the same client, assets and package compatibility at build and login.
+frame_ready() {
+    [ -x "$FRAME" ] && [ -r "${FRAME%/*}/assets/wallpaper-ruins.jpg" ] &&
+        [ -r "${FRAME%/*}/assets/fonts/tabler.ttf" ] && [ -r "${FRAME%/*}/assets/fonts/tabler.json" ] &&
+        [ -r "${FRAME%/*}/assets/noctalia.svg" ] &&
+        [ "$("$GREETER" --version)" = "noctalia-greeter 1.7.3" ] &&
+        "$FRAME" sessions | grep -Fxiq "$EXPECTED_SESSION"
+}
+
+if [ "${1:-}" = --check ]; then
+    if ! frame_ready; then
+        echo "Frame is unavailable with $("$GREETER" --version). Check assets, Niri discovery and the pinned greeter version." >&2
+        exit 1
+    fi
+    exit 0
+fi
 
 attempt=1
 while [ "${attempt}" -le "${MAX_ATTEMPTS}" ]; do
     sessions="$(${GREETER} sessions 2>&1 || true)"
     if printf '%s\n' "${sessions}" | grep -Fxiq "${EXPECTED_SESSION}"; then
+        # If Astral is unavailable, keep the known-good Niri entry usable.
+        if [ "${1:-}" = --session ] && [ "${2:-}" = Astral ] &&
+           ! printf '%s\n' "$sessions" | grep -Fxq Astral; then
+            shift 2
+            set -- --session Niri "$@"
+        fi
+        # Keep the distribution's compositor, session discovery and stock client.
+        if frame_ready; then
+            if "$FRAME" "$@"; then
+                exit 0
+            fi
+            logger -t astral-greeter-guard "Frame exited with an error, using the stock greeter" || :
+        fi
         exec "${GREETER}" "$@"
     fi
 

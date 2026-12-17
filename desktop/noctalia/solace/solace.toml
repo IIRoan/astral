@@ -1,0 +1,42 @@
+# This profile is read only in the Astral session. GUI settings take precedence.
+[include]
+files = ["/usr/share/astral/noctalia/focus.toml"]
+
+[plugins]
+enabled = ["iiroan/astral"]
+
+[theme]
+mode = "dark"
+source = "custom"
+custom_palette = "Solace"
+sync_color_scheme = false
+
+# App templates can write to shared GTK, terminal and browser configs.
+# Enable the ones you want in Noctalia Settings.
+[theme.templates]
+builtin_ids = []
+community_ids = []
+enable_builtin_templates = false
+enable_community_templates = false
+
+[shell]
+font_family = "Adwaita Sans"
+setup_wizard_enabled = false
+polkit_agent = true
+password_style = "default"
+
+[shell.greeter_sync]
+auto_sync = true
+
+[lockscreen]
+enabled = true
+lock_before_suspend = true
+blurred_desktop = true
+blur_intensity = 0.55
+tint_intensity = 0.12
+
+[wallpaper]
+directory = "/usr/share/astral/skel/Pictures/Wallpapers"
+
+[wallpaper.default]
+path = "/usr/share/astral/skel/Pictures/Wallpapers/wallpaper-ruins.jpg"

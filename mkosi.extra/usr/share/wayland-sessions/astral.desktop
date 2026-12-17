@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Astral
+Comment=Solace desktop with Niri and the Astral Focus bar
+Exec=/usr/libexec/astral/session
+TryExec=/usr/bin/niri
+Type=Application

@@ -1,0 +1,102 @@
+# Astral Focus with Solace's Inbox styling. Enable iiroan/astral first.
+[bar.default]
+color = "on_surface"
+icon_color = "on_surface_variant"
+position = "top"
+thickness = 36
+margin_edge = 0
+margin_ends = 0
+radius = 0
+concave_edge_corners = false
+shadow = false
+background_opacity = 1.0
+padding = 24
+widget_spacing = 14
+font_family = "Inter Variable"
+font_scale = 1.0
+font_weight = 500
+capsule = false
+capsule_thickness = 0.78
+capsule_padding = 5
+capsule_radius = 4
+start = ["focus-clock", "focus-date", "focus-stats"]
+center = ["focus"]
+end = [
+    "tray", "network", "bluetooth", "focus-rule-a",
+    "volume", "brightness", "focus-charge", "power_profile", "focus-rule-b",
+    "control-center", "session"
+]
+
+[widget.focus-clock]
+font_weight = 600
+type = "clock"
+format = "{:%H:%M}"
+
+[widget.focus-date]
+font_scale = 0.965
+type = "clock"
+format = "{:%a %d %b}"
+color = "on_surface"
+
+[widget.focus-stats]
+type = "iiroan/astral:metrics"
+
+[widget.focus]
+type = "iiroan/astral:focus"
+
+[widget.focus-rule-a]
+type = "iiroan/astral:divider"
+
+[widget.focus-rule-b]
+type = "iiroan/astral:divider"
+
+[widget.tray]
+type = "tray"
+drawer = false
+peek = false
+hide_passive = false
+hidden = ["Fcitx"]
+icon_type = "default"
+
+[widget.network]
+type = "network"
+show_label = true
+
+[widget.bluetooth]
+type = "bluetooth"
+show_label = false
+hide_when_adapter_off = false
+
+[widget.volume]
+type = "volume"
+show_label = true
+hide_label_when_muted = false
+mute_color = "on_surface_variant"
+
+[widget.volume.actions]
+middle = "volume-mute"
+
+[widget.brightness]
+type = "brightness"
+show_label = true
+show_when_unavailable = true
+
+[widget.focus-charge]
+type = "iiroan/astral:charge"
+
+[widget.power_profile]
+type = "power_profile"
+
+[widget.power_profile.actions]
+middle = "power-set balanced"
+
+[widget.control-center]
+type = "control-center"
+glyph = "adjustments-horizontal"
+
+[widget.control-center.actions]
+right = "settings-open"
+
+# The screen mask covers the outer edges of a full-width bar.
+[shell.screen_corners]
+size = 8

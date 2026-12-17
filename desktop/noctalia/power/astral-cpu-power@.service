@@ -1,0 +1,33 @@
+[Unit]
+Description=Astral CPU package power for %i
+ConditionPathExists=/sys/class/powercap/intel-rapl:0/energy_uj
+StopWhenUnneeded=yes
+
+[Service]
+Type=exec
+DynamicUser=yes
+Group=%i
+RuntimeDirectory=astral-cpu-power-%i
+RuntimeDirectoryMode=0750
+UMask=0027
+OpenFile=/sys/class/powercap/intel-rapl\x3a0/energy_uj:package:read-only
+ExecCondition=/usr/bin/python3 -ISB /usr/libexec/astral/cpu_power.py --eligible
+ExecStart=/usr/bin/python3 -ISB /usr/libexec/astral/cpu_power.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=none
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

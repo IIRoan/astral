@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Scope these overrides to Noctalia. Applications still need the user's actual
+# XDG directories, including launchers and desktop entries from other sessions.
+if [[ ${ASTRAL_SESSION:-} == 1 ]]; then
+    export NOCTALIA_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/astral/desktop"
+    export NOCTALIA_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}/astral/desktop"
+    export NOCTALIA_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/astral/desktop"
+    /usr/bin/python3 -ISB /usr/share/astral/noctalia/layout.py ||
+        echo "Astral could not prepare Frame, starting Noctalia with the available settings" >&2
+fi
+exec /usr/bin/noctalia

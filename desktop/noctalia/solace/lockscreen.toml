@@ -1,0 +1,86 @@
+# Example for one 1920 x 1080 display. See README.md before merging.
+[shell]
+font_family = "Adwaita Sans"
+
+[lockscreen]
+wallpaper = "/absolute/path/to/frame.svg"
+blurred_desktop = false
+blur_intensity = 0.0
+tint_intensity = 0.0
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["lockscreen-login-box@DP-3", "frame-time@DP-3", "frame-date@DP-3"]
+
+[lockscreen_widgets.grid]
+visible = true
+cell_size = 16
+major_interval = 4
+
+[lockscreen_widgets.widget."lockscreen-login-box@DP-3"]
+type = "login_box"
+output = "DP-3"
+placement_width = 1920.0
+placement_height = 1080.0
+cx = 1616.0
+cy = 576.0
+box_width = 494.0
+box_height = 68.0
+rotation = 0.0
+
+[lockscreen_widgets.widget."lockscreen-login-box@DP-3".settings]
+layout = "compact"
+background_color = "#191818"
+background_opacity = 0.0
+background_radius = 6.0
+input_opacity = 1.0
+input_radius = 6.0
+center_password_text = false
+show_login_button = true
+show_caps_lock = true
+show_keyboard_layout = true
+show_password_reveal = true
+show_unlock_hint = false
+
+[lockscreen_widgets.widget."frame-time@DP-3"]
+type = "clock"
+output = "DP-3"
+placement_width = 1920.0
+placement_height = 1080.0
+cx = 320.0
+cy = 850.0
+box_width = 464.0
+box_height = 183.0
+rotation = 0.0
+
+[lockscreen_widgets.widget."frame-time@DP-3".settings]
+format = "{:%H:%M}"
+font_family = "Maple Mono Light"
+background = false
+background_padding = 0.0
+clock_style = "digital"
+color = "#fffcf8"
+shadow = false
+center_text = false
+
+[lockscreen_widgets.widget."frame-date@DP-3"]
+type = "clock"
+output = "DP-3"
+placement_width = 1920.0
+placement_height = 1080.0
+cx = 295.0
+cy = 967.0
+box_width = 403.0
+box_height = 28.0
+rotation = 0.0
+
+[lockscreen_widgets.widget."frame-date@DP-3".settings]
+format = "{:%A %d %B}"
+font_family = "Adwaita Sans"
+background = false
+background_padding = 0.0
+clock_style = "digital"
+color = "#fffcf8"
+shadow = false
+center_text = false
