@@ -14,6 +14,16 @@ its Noctalia configuration, data and state in an `astral/desktop` directory
 under the corresponding XDG locations. Ordinary Niri keeps its own config.
 Set Astral overrides in `~/.config/astral/desktop/niri/local.kdl`.
 
+**Super+Space** opens the centered Simple launcher with search at the bottom
+and no category strip. Start typing in the Niri overview to search. Session
+actions are also searchable. Panels have no border or shadow. The session
+menu floats, the screen corners are 8 px and the lock screen fades in.
+
+Astral reads these defaults on each login from the image. An existing Astral
+profile that still links to the image picks up changes on update. Choices
+saved in Noctalia Settings and user-owned profiles take precedence. No
+launcher history, pins, location, accounts or monitor names are imported.
+
 Astral adds read-only defaults for Foot, GTK 3 and GTK 4 to the session's
 XDG search paths. It advertises a dark preference to apps through GSettings.
 The [image build](defaults.py) reads the same palette as the shell. Personal

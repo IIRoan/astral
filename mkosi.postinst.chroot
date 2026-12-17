@@ -23,6 +23,11 @@ test -x /usr/bin/noctalia-greeter-compositor
 foot --check-config --config=/usr/share/astral/recovery.ini
 test -x /usr/libexec/astral/start-niri
 test -x /usr/libexec/astral/start-noctalia
+
+# The RPM cache predates Astral's extra icons. Refresh it before /usr becomes read-only.
+gtk-update-icon-cache -f /usr/share/icons/hicolor
+grep -aFq 'astral-travel-tabler-plane' /usr/share/icons/hicolor/icon-theme.cache
+
 python3 -IB "$SRCDIR/desktop/noctalia/solace/defaults.py" /usr/share/astral/noctalia
 (
     # Validate exactly the new account's links and merged defaults in the image.
