@@ -21,5 +21,5 @@ Astral's four-point star is adapted from [GitHub Next](https://githubnext.com/),
 with symmetric corner arcs and a white finish. These shapes are used in
 `assets/logos/`, the terminal artwork, and the installer sidebar logo.
 
-Travel Mode uses Microsoft's unmodified [Fluent Emoji Airplane (Color)](https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Airplane/Color/airplane_color.svg).
-The image includes the [MIT license and copyright notice](mkosi.extra/usr/share/licenses/astral/fluentui-emoji-LICENSE).
+Travel Mode uses the [Tabler Plane outline](https://github.com/tabler/tabler-icons/blob/e38c1c2c9bce814509e68e0da4c02e1438d9231c/icons/outline/plane.svg)
+with the Solace primary stroke color. The [MIT license](mkosi.extra/usr/share/licenses/astral/tabler-icons-LICENSE) is included in the image.
