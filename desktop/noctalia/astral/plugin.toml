@@ -42,6 +42,11 @@ left = "panel-toggle control-center system"
 right = "panel-toggle iiroan/astral:power"
 
 [[widget]]
+id = "travel"
+entry = "travel.luau"
+hover_highlight = false
+
+[[widget]]
 id = "charge"
 entry = "charge.luau"
 

@@ -49,9 +49,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential pkg-config libwayland-dev libwayland-bin luajit
-      - name: Check battery and CPU power widgets
+      - name: Check battery, travel and CPU power widgets
         run: |
           luajit tests/test_astral_charge.lua
+          luajit tests/test_astral_travel.lua
           luajit tests/test_astral_power_history.lua
       - name: Check update and recovery behavior
         run: python3 -m unittest discover -s tests -v
