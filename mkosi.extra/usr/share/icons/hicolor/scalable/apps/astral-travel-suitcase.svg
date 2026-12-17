@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Travel Mode</title>
+  <defs>
+    <linearGradient id="leather" x2="0" y2="1">
+      <stop stop-color="#ffce72"/>
+      <stop offset=".48" stop-color="#ffab46"/>
+      <stop offset="1" stop-color="#e67728"/>
+    </linearGradient>
+    <linearGradient id="strap" x2="0" y2="1">
+      <stop stop-color="#614335"/>
+      <stop offset="1" stop-color="#372329"/>
+    </linearGradient>
+  </defs>
+  <path d="M22 18v-6q0-4 4-4h12q4 0 4 4v6" fill="none" stroke="#38232b" stroke-width="8"/>
+  <path d="M22 18v-6q0-4 4-4h12q4 0 4 4v6" fill="none" stroke="#e6c6a1" stroke-width="4"/>
+  <rect x="2" y="16" width="60" height="43" rx="8" fill="#9c491e"/>
+  <rect x="2" y="15" width="60" height="40" rx="8" fill="url(#leather)"/>
+  <path d="M4 24q0-7 7-7h42q7 0 7 7" fill="none" stroke="#ffe199" stroke-width="2"/>
+  <path d="M2 32h60" stroke="#b6551c" stroke-width="2"/>
+  <path d="M13 15h7v44h-7zm31 0h7v44h-7z" fill="url(#strap)"/>
+  <rect x="11" y="28" width="11" height="10" rx="2" fill="#ffe1a0"/>
+  <rect x="13" y="31" width="7" height="4" rx="1" fill="#633f32"/>
+  <path d="M44 15l4 10" stroke="#fff1d2" stroke-width="2.5"/>
+  <g transform="rotate(-24 48 34)">
+    <path d="M40 27l5-5h6l5 5v18H40z" fill="#006969" stroke="#fff7df" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="48" cy="27" r="2" fill="#fff7df"/>
+    <path d="M43 36h10m-10 4h7" stroke="#a2f6de" stroke-width="2"/>
+  </g>
+</svg>
