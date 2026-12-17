@@ -14,9 +14,16 @@ its Noctalia configuration, data and state in an `astral/desktop` directory
 under the corresponding XDG locations. Ordinary Niri keeps its own config.
 Set Astral overrides in `~/.config/astral/desktop/niri/local.kdl`.
 
-Application templates and desktop color-scheme sync are off by default.
-Enable specific templates in Noctalia Settings only if you want to change
-the corresponding app across sessions.
+Astral adds read-only defaults for Foot, GTK 3 and GTK 4 to the session's
+XDG search paths. It advertises a dark preference to apps through GSettings.
+The [image build](defaults.py) reads the same palette as the shell. Personal
+Foot settings and explicit desktop preferences take precedence. At logout
+Astral restores the original search paths for activated apps.
+
+Applications with their own theme engines can still look different. App
+templates and desktop color-scheme sync stay off by default. Enable specific
+templates in Noctalia Settings only if you want to change the corresponding
+app across sessions.
 
 Niri starts [the layout helper](layout.py) with the active outputs. It renders
 private artwork under `$XDG_DATA_HOME/astral/desktop/noctalia/solace` using

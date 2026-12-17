@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree
 
-from desktop.noctalia.solace import layout
+from desktop.noctalia.solace import defaults, layout
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +43,36 @@ class InitialSetupTests(unittest.TestCase):
     def run_init(self, **env):
         return subprocess.run(["bash", "-c", self.init], env=dict(self.env, **env),
                               check=True, capture_output=True)
+
+    def test_application_defaults_follow_the_solace_palette(self):
+        palette = json.loads((self.share / "noctalia/Solace.json").read_text())["dark"]
+        foot = defaults.foot_config(palette)
+        self.assertIn("background=" + palette["terminal"]["background"][1:], foot)
+        self.assertIn("regular1=" + palette["terminal"]["normal"]["red"][1:], foot)
+        for version in (3, 4):
+            css = defaults.gtk_css(palette, version)
+            self.assertIn("@define-color window_bg_color " + palette["surface"] + ";", css)
+            self.assertIn("@define-color accent_bg_color " + palette["primary"] + ";", css)
+
+    @unittest.skipUnless(shutil.which("glib-compile-schemas") and shutil.which("gsettings")
+                         and Path("/usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml").exists(),
+                         "requires the desktop image's GLib schemas")
+    def test_dark_preference_is_scoped_and_user_settings_win(self):
+        defaults.build(self.share)
+        ordinary = dict(self.env, GSETTINGS_BACKEND="keyfile", XDG_DATA_DIRS="/usr/share")
+        astral = dict(ordinary, XDG_DATA_DIRS=f"{self.share}/share:/usr/share")
+
+        def setting(env, operation, *args):
+            return subprocess.check_output(["gsettings", operation, "org.gnome.desktop.interface", *args],
+                                           env=env, text=True).strip()
+
+        self.assertEqual(setting(astral, "get", "color-scheme"), "'prefer-dark'")
+        self.assertEqual(setting(astral, "get", "gtk-theme"), "'Solace'")
+        self.assertNotEqual(setting(ordinary, "get", "gtk-theme"), "'Solace'")
+        setting(ordinary, "set", "color-scheme", "'prefer-light'")
+        setting(ordinary, "set", "gtk-theme", "'Custom'")
+        self.assertEqual(setting(astral, "get", "color-scheme"), "'prefer-light'")
+        self.assertEqual(setting(astral, "get", "gtk-theme"), "'Custom'")
 
     def test_isolated_profile_on_clean_home(self):
         self.run_init()
@@ -140,15 +170,28 @@ esac
         result = subprocess.run(launcher, env=dict(self.env, inactive="0"), capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(len(calls.read_text().splitlines()), 1)
-        script(self.home / "dbus-update-activation-environment", 'echo "$*" > "$HOME/dbus"')
+        script(self.home / "dbus-update-activation-environment", """
+echo "$*" >> "$HOME/dbus"
+echo "$XDG_DATA_DIRS|$XDG_CONFIG_DIRS" >> "$HOME/search-paths"
+""")
         env = dict(self.env, inactive="1", QT_IM_MODULE="fcitx", GTK_IM_MODULE="",
+                   XDG_DATA_DIRS="/local/share:/usr/share", XDG_CONFIG_DIRS="/local/xdg:/etc/xdg",
                    XMODIFIERS="@im=fcitx", FREETYPE_PROPERTIES="cff:no-stem-darkening=0",
                    DOCKER_HOST="unix:///run/user/1000/podman/podman.sock", EDITOR="vim", LC_TIME="C",
                    NIRI_CONFIG="/other", NOCTALIA_CONFIG_HOME="/other", UNRELATED="ignore")
         subprocess.run(launcher, env=env, check=True)
         actions = calls.read_text()
         imported = next(line for line in actions.splitlines() if "import-environment" in line).split()[2:]
-        self.assertEqual(imported, (self.home / "dbus").read_text().split())
+        dbus = (self.home / "dbus").read_text().splitlines()
+        self.assertEqual(imported, dbus[0].split())
+        self.assertEqual(dbus[1:], ["XDG_DATA_DIRS XDG_CONFIG_DIRS"])
+        self.assertIn("import-environment XDG_DATA_DIRS XDG_CONFIG_DIRS\n", actions)
+        self.assertTrue({"XDG_DATA_DIRS", "XDG_CONFIG_DIRS"}.issubset(imported))
+        self.assertEqual((self.home / "search-paths").read_text().splitlines(), [
+            "/usr/share/astral/noctalia/share:/local/share:/usr/share|"
+            "/usr/share/astral/noctalia/xdg:/local/xdg:/etc/xdg",
+            "/local/share:/usr/share|/local/xdg:/etc/xdg",
+        ])
         self.assertTrue({"QT_IM_MODULE", "GTK_IM_MODULE", "XMODIFIERS", "FREETYPE_PROPERTIES",
                          "DOCKER_HOST", "LC_TIME", "EDITOR"}.issubset(imported))
         self.assertFalse({"NIRI_CONFIG", "NOCTALIA_CONFIG_HOME", "UNRELATED"}.intersection(imported))

@@ -6,6 +6,7 @@ dracut -v --force "${KERNEL_PATH}/initramfs.img" --kver "$(basename "${KERNEL_PA
 
 sed -i 's|^ExecStart=.*|ExecStart=/usr/bin/bootc update --quiet|' /usr/lib/systemd/system/bootc-fetch-apply-updates.service
 bootupctl backend generate-update-metadata
+grep -Fx 'ConditionPathIsReadWrite=/boot' /usr/lib/systemd/user/grub-boot-success.service.d/50-astral.conf
 
 # Astral's timer drop-in checks daily and retries failed downloads. Updates are
 # staged for the next normal reboot; the service deliberately omits --apply.

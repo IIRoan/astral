@@ -79,7 +79,7 @@ middle = "volume-mute"
 [widget.brightness]
 type = "brightness"
 show_label = true
-show_when_unavailable = true
+show_when_unavailable = false
 
 [widget.focus-charge]
 type = "iiroan/astral:charge"
