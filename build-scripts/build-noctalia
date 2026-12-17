@@ -25,7 +25,8 @@ ln -s /usr/share/noctalia-greeter/assets/{fonts,noctalia.svg} "$paper" "$frame/a
 install -Dpm0644 "$work/LICENSE" "$out/share/licenses/astral-frame/LICENSE"
 
 install -Dpm0644 -t "$share/astral" "$src"/astral/*.{luau,py,toml}
-install -Dpm0644 -t "$share/astral/fonts" "$src"/astral/fonts/{InterVariable.ttf,LICENSE.txt}
+install -Dpm0644 "$src/astral/fonts/InterVariable.ttf" "$out/share/fonts/astral/InterVariable.ttf"
+install -Dpm0644 "$src/astral/fonts/LICENSE.txt" "$out/share/licenses/astral-inter/LICENSE.txt"
 install -Dpm0644 -t "$share" "$src/focus.toml" "$src"/solace/{Solace.json,frame-lock.svg,lockscreen.toml,vesktop.css,solace.kdl,solace.toml,layout.py}
 install -Dpm0644 -t "$out/libexec/astral" "$src/power/cpu_power.py"
 install -Dpm0644 -t "$out/lib/systemd/system" "$src/power/astral-cpu-power@.service"
