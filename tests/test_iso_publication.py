@@ -38,9 +38,11 @@ class IsoPublicationTests(unittest.TestCase):
         self.key = "install-latest.iso"
         self.checksum = f"{self.digest}  {self.key}\n".encode()
         self.client = Mock()
+        self.client.list_objects_v2.return_value = {}
+        self.client.list_multipart_uploads.return_value = {}
         hashes = b"".join(hashlib.md5(part, usedforsecurity=False).digest() for part in (b"firstpart", b"end"))
         etag = hashlib.md5(hashes, usedforsecurity=False).hexdigest()
-        self.head = {"ETag": f'"{etag}-2"', "ContentLength": len(self.data), "Metadata": {"sha256": self.digest}}
+        self.head = {"ETag": f'"{etag}-2"', "ContentLength": len(self.data), "Metadata": {"sha256": self.digest, "source": LATEST}}
         self.client.head_object.return_value = self.head
         self.client.get_object.return_value = {"Body": io.BytesIO(self.checksum)}
 
@@ -88,3 +90,103 @@ class IsoPublicationTests(unittest.TestCase):
         self.client.get_object.return_value = {"Body": io.BytesIO(b"stale")}
         with self.assertRaises(RuntimeError):
             self.publish()
+
+    def existing(self):
+        old = b"previous"
+        digest = hashlib.sha256(old).hexdigest()
+        part = hashlib.md5(old, usedforsecurity=False).digest()
+        etag = hashlib.md5(part, usedforsecurity=False).hexdigest()
+        self.old = {"ContentLength": len(old), "ETag": f'"{etag}-1"',
+                    "Metadata": {"source": "previous", "sha256": digest}}
+        self.live = self.old
+        self.public = f"{digest}  {self.key}\n".encode()
+
+        def delete(*, Bucket, Key):
+            self.assertEqual(Key, self.key)
+            self.live = None
+
+        def upload(path, bucket, key, *, Config, ExtraArgs):
+            self.assertIsNone(self.live, "old ISO still occupies R2 when upload starts")
+            self.live = self.old if Path(path).read_bytes() == old else self.head
+            self.assertEqual(ExtraArgs["Metadata"], self.live["Metadata"])
+
+        def put(**kwargs):
+            self.public = kwargs["Body"]
+
+        self.client.list_objects_v2.side_effect = lambda **kw: (
+            {"Contents": [{"Key": self.key}]} if self.live else {})
+        self.client.head_object.side_effect = lambda **kw: self.live
+        self.client.download_file.side_effect = lambda b, k, path: Path(path).write_bytes(old)
+        self.client.delete_object.side_effect = delete
+        self.client.upload_file.side_effect = upload
+        self.client.put_object.side_effect = put
+        self.client.get_object.side_effect = lambda **kw: {"Body": io.BytesIO(self.public)}
+
+    def test_existing_installer_is_verified_then_removed_before_upload(self):
+        self.existing()
+        self.publish()
+        self.client.delete_object.assert_called_once_with(Bucket="bucket", Key=self.key)
+        self.assertEqual(self.live, self.head)
+        self.assertEqual(self.public, self.checksum)
+        self.assertFalse(Path(self.client.download_file.call_args.args[-1]).exists())
+
+    def test_idempotent_publish_repairs_checksum_without_an_outage(self):
+        self.existing()
+        self.live = self.head
+        self.client.download_file.side_effect = lambda b, k, path: Path(path).write_bytes(self.data)
+        self.publish()
+        self.assertEqual(self.public, self.checksum)
+        self.client.delete_object.assert_not_called()
+        self.client.upload_file.assert_not_called()
+
+    def test_corrupt_backup_preserves_public_installer(self):
+        self.existing()
+        self.client.download_file.side_effect = lambda b, k, path: Path(path).write_bytes(b"bad")
+        with self.assertRaises(RuntimeError):
+            self.publish()
+        self.client.delete_object.assert_not_called()
+        self.client.upload_file.assert_not_called()
+
+    def test_failed_multipart_transfer_restores_previous_version(self):
+        self.existing()
+        upload = self.client.upload_file.side_effect
+        original = self.public
+
+        def interrupt(path, *args, **kwargs):
+            if Path(path) == self.image:
+                raise OSError("transfer interrupted")
+            upload(path, *args, **kwargs)
+
+        self.client.upload_file.side_effect = interrupt
+        with self.assertRaisesRegex(OSError, "interrupted"):
+            self.publish()
+        self.assertEqual(self.live, self.old)
+        self.assertEqual(self.public, original)
+        self.assertEqual(self.client.upload_file.call_count, 2)
+
+    def test_bad_checksum_readback_removes_replacement_before_restoring(self):
+        self.existing()
+        original = self.public
+        self.client.get_object.side_effect = [{"Body": io.BytesIO(b"stale")}, {"Body": io.BytesIO(original)}]
+        with self.assertRaisesRegex(RuntimeError, "SHA256"):
+            self.publish()
+        self.assertEqual(self.client.delete_object.call_count, 2)
+        self.assertEqual(self.live, self.old)
+        self.assertEqual(self.public, original)
+
+    def test_unrelated_objects_and_unfinished_uploads_are_left_alone(self):
+        for result in ({"Contents": [{"Key": "unrelated.iso"}]}, {"IsTruncated": True}):
+            self.client.list_objects_v2.return_value = result
+            with self.assertRaises(RuntimeError):
+                self.publish()
+        self.client.list_objects_v2.return_value = {}
+        self.client.list_multipart_uploads.return_value = {"Uploads": [{"Key": self.key}]}
+        with self.assertRaisesRegex(RuntimeError, "Unfinished"):
+            self.publish()
+        self.client.delete_object.assert_not_called()
+        self.client.upload_file.assert_not_called()
+
+    def test_over_budget_never_touches_r2(self):
+        with patch.object(ISO, "ISO_LIMIT", len(self.data) - 1), self.assertRaises(ValueError):
+            self.publish()
+        self.assertEqual(self.client.mock_calls, [])

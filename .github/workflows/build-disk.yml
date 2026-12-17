@@ -7,10 +7,21 @@ on:
         description: Signed Astral index or AMD64 digest; leave empty to build the production channel
         type: string
         required: false
+      publish:
+        description: Publish to R2 on main. Uncheck to build for validation first.
+        type: boolean
+        default: true
+      validated-run:
+        description: Optional successful main ISO run to publish without rebuilding
+        type: string
+      validated-sha256:
+        description: SHA-256 of the tested installer, required with validated-run
+        type: string
 
 jobs:
   build_release:
     name: Build AMD64 ISO
+    if: inputs.validated-run == '' && inputs.validated-sha256 == ''
     permissions:
       contents: read
       packages: read
@@ -121,11 +132,13 @@ jobs:
     name: Publish production ISO to Cloudflare R2
     needs: build_release
     if: >-
-      github.repository == 'IIRoan/astral' && github.ref == 'refs/heads/main' &&
-      inputs.source-digest == '' && vars.ISO_R2_BUCKET != ''
+      !cancelled() && github.repository == 'IIRoan/astral' && github.ref == 'refs/heads/main' &&
+      inputs.publish && inputs.source-digest == '' && vars.ISO_R2_BUCKET != '' &&
+      (needs.build_release.result == 'success' || needs.build_release.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
+      actions: read
       contents: read
     environment: iso-production
     concurrency:
@@ -137,11 +150,35 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download this run's ISO
+      - name: Require a successful ISO build from this exact main commit
+        if: needs.build_release.result == 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.validated-run }}
+          EXPECTED: ${{ inputs.validated-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[1-9][0-9]+$ && "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .path == ".github/workflows/build-disk.yml" and .event == "workflow_dispatch"
+              and .head_repository.full_name == $repo and .head_branch == "main"
+              and .head_sha == $sha and .conclusion == "success"'
+
+      - name: Download installer
         uses: chainguard-actions/actions-download-artifact@d0056a87e7a5e15c79b2dc00f9a66d1aaf86907d # v8.0.2
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.validated-run || github.run_id }}
           name: astral-amd64
           path: ${{ runner.temp }}/installer
+
+      - name: Match the installer tested in the VM
+        if: needs.build_release.result == 'skipped'
+        working-directory: ${{ runner.temp }}/installer
+        env:
+          EXPECTED: ${{ inputs.validated-sha256 }}
+        run: printf '%s  astral-amd64.iso\n' "$EXPECTED" | sha256sum --check
 
       - name: Check current production source
         id: production

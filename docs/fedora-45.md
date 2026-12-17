@@ -200,11 +200,44 @@ without archiving older copies. Set the repository variable `ISO_R2_BUCKET` to t
 bucket name to enable publication.
 Removing this variable pauses publication while keeping ISO builds available.
 
-The upload job checks the production digest again and verifies the local
-SHA-256 before replacing the ISO. It checks the remote size, multipart ETag
-and SHA-256 metadata before publishing `<filename>.sha256`. If publishing
-fails, the GitHub artifact remains available. Re-run the failed job while
-the source still matches `latest`, or start a fresh production build.
+The dedicated bucket holds one installer and its checksum. Allow a short
+download gap during replacement. The 6 GB installer limit leaves 4 GB of the
+10 GB account budget for other buckets. Check their usage separately before
+publishing if it has grown. Unrelated objects and unfinished multipart uploads
+stop the job without cleanup.
+
+Before the gap the job checks the current production digest, verifies the
+new ISO, downloads the previous installer to the runner and checks its size,
+SHA-256 metadata and multipart ETag. It then deletes the old object before
+starting the upload, verifies the new object and publishes the checksum. On
+a transfer or verification error it attempts to restore the previous installer
+and checksum and fails the run. Runner loss or an R2 outage can interrupt
+recovery. Retain the previous verified ISO locally until the new download
+passes verification. Re-run a failed publication while the source still matches
+`latest` or build a fresh installer.
+
+### Test an ISO before replacing the public download
+
+Keep the default inputs for automatic publication. To test first, build on
+main with publication disabled, download the artifact and check the ISO.
+
+```sh
+gh workflow run build-disk.yml --ref main -f publish=false
+# Set RUN_ID to the completed ISO build's numeric run ID.
+gh run download "$RUN_ID" -n astral-amd64 -D installer
+(cd installer && sha256sum --check astral-amd64.iso-CHECKSUM)
+```
+
+Install that ISO in a disposable VM. After validation, publish those exact
+bytes within the artifact retention period. The source run must be a successful
+dispatch of the same ISO workflow at the same main commit. The installer
+must still target the signed production image.
+
+```sh
+digest=$(sha256sum installer/astral-amd64.iso | cut -d' ' -f1)
+gh workflow run build-disk.yml --ref main -f publish=true \
+  -f validated-run="$RUN_ID" -f validated-sha256="$digest"
+```
 
 ## Validation and rollback
 
