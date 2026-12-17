@@ -49,19 +49,15 @@ trap 'rm -rf "$work"' EXIT
 
 # Local overrides belong beside the user's symlink, even when the image owns
 # its target. A broken override must be detected instead of silently ignored.
-(
-    export HOME="$work/desktop" XDG_CONFIG_HOME="$work/desktop/.config"
-    export XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state"
-    /usr/libexec/astral/desktop-profile
-    config="$XDG_CONFIG_HOME/astral/desktop/niri"
-    niri validate --config "$config/config.kdl"
-    echo 'invalid-astral-override' > "$config/local.kdl"
-    if niri validate --config "$config/config.kdl" > "$work/invalid.log" 2>&1; then
-        echo 'Niri ignored the Astral user override.' >&2
-        exit 1
-    fi
-    grep -Fq 'invalid-astral-override' "$work/invalid.log"
-)
+env -i HOME="$work/desktop" PATH=/usr/bin /usr/libexec/astral/desktop-profile
+profile="$work/desktop/.config/astral/desktop/niri"
+niri validate --config "$profile/config.kdl"
+echo 'invalid-astral-override' > "$profile/local.kdl"
+if niri validate --config "$profile/config.kdl" > "$work/invalid.log" 2>&1; then
+    echo 'Niri ignored the Astral user override.' >&2
+    exit 1
+fi
+grep -Fq 'invalid-astral-override' "$work/invalid.log"
 
 # Reproduce Anaconda's exact initialization on a fresh /var. The packaged CUPS
 # rule assumes its RPM-owned parent exists, but bootc removes packaged /var.
