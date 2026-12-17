@@ -4,6 +4,27 @@ Astral builds its standard AMD64 and ARM64 images and the mkosi tools tree on
 Fedora 45. Existing installations receive the image through the normal bootc
 update path; no reinstall is needed. Complete these checks before staging it.
 
+## Checking an installation in Virtual Machine Manager
+
+For a small test guest, use UEFI, two virtual CPUs, 4 GiB of RAM and a
+Virtio display with 3D acceleration. Eject the ISO after Anaconda finishes,
+boot the installed disk and choose **Astral**. At 1280 × 800 the bar should
+show CPU and memory values clear of the numbered workspaces. A VM may have
+no battery, brightness control, CPU temperature sensor or energy counter.
+Check the terminal with `Mod+T`, the launcher with `Mod+Space` and Control
+Center with `Mod+S`.
+
+If the guest gets a DHCP lease but cannot reach its gateway, check the
+return route on the host with `ip route get <guest-ip> from <bridge-ip>`.
+A VPN exit node can route replies away from the libvirt bridge. In that
+case, select **Usermode networking** for the test VM's NIC to use the
+host's connection. Check `nmcli general` and `ntp-ctl status` in the guest
+once it is online. Astral uses ntpd-rs for clock synchronization.
+
+Check `systemctl --failed` and `systemctl --user --failed` at least two
+minutes after login. On a read-only `/boot`, the GRUB boot-success writer
+should be skipped. Writable deployments still use Fedora's normal service.
+
 ## Container networking
 
 Fedora 45 uses Podman 6 and Netavark 2, which remove the iptables firewall

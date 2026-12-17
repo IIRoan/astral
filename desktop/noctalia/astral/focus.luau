@@ -1,7 +1,11 @@
 -- One instance per bar. Use Niri's local active window even on an unfocused output.
-local screen = require("./style.luau")
--- Register Inter with the shell so the native clock and status widgets can use it too.
-noctalia.loadFont("fonts/InterVariable.ttf")
+local layout = require("./style.luau")
+local connector = barWidget.outputName()
+-- The image installs Inter through fontconfig. Registering it inside every
+-- widget can exhaust the script's startup budget on a slow machine. Only a
+-- standalone copy of the plugin contains a private font.
+local font = "fonts/InterVariable.ttf"
+if noctalia.fileInfo(noctalia.pluginDir() .. "/" .. font) then noctalia.loadFont(font) end
 local workspaces, windows = {}, {}
 local selected, hovered
 local apps = {
@@ -10,6 +14,7 @@ local apps = {
   ["org.gnome.TextEditor"] = { "Text Editor", "file-text" },
   ["org.gnome.Calendar"] = { "Calendar", "calendar" },
   ["foot"] = { "Terminal", "terminal-2" },
+  ["footclient"] = { "Terminal", "terminal-2" },
   ["sh.zeron.app"] = { "Zeron", "app-window" },
   ["dev.zed.Zed"] = { "Zed", "file-text" },
   ["firefox"] = { "Firefox", "brand-firefox" },
@@ -29,7 +34,9 @@ local function describe(window)
       break
     end
   end
-  if string.lower(title) == string.lower(name) or title == id then title = "" end
+  if string.lower(title) == string.lower(name) or title == id or (id == "footclient" and title == "foot") then
+    title = ""
+  end
   return name, if app then app[2] else "app-window", title
 end
 
@@ -87,9 +94,9 @@ local function render()
   end
   local row = {}
   local function add(child) table.insert(row, child) end
-  local width = math.clamp(math.floor(screen.width * 0.31), 290, 510)
+  local screen = layout()
+  local width, step = screen.center, screen.step
   local controlHeight = 26
-  local step = if screen.compact then 24 else 30
   local visible = math.min(#workspaces, math.max(3, math.floor((width - 205) / step)))
   local current = table.find(workspaces, selected) or 1
   local first = math.clamp(current - math.floor(visible / 2), 1, #workspaces - visible + 1)
@@ -112,23 +119,29 @@ local function render()
   add(ui.box({ width = 4, height = 1 }))
   add(ui.box({ width = 1, height = 16, fill = "on_surface", opacity = 0.15 }))
   local name, icon, title = describe(selected and windows[selected.active_window_id])
-  local compact = screen.compact or width - visible * step < 300
+  local remaining = width - visible * step
+  local compact = remaining < 300
+  local textWidth = remaining - (if compact then 90 else 225)
   local app = { glyph(icon) }
-  if not compact or title == "" then table.insert(app, label(name, if compact then 80 else 110, false)) end
+  if not compact or (title == "" and textWidth >= 48) then
+    table.insert(app, label(name, if compact then textWidth else 110, false))
+  end
   add(ui.row({
     key = "app", gap = 7, height = controlHeight, align = "center", paddingH = 8, fill = fill("app"), radius = 5,
     onClick = menu, onHover = "onHover", tooltip = name .. " · Windows and actions",
   }, app))
   if not compact then add(glyph("chevron-right", 0.8)) end
-  local search = if title == "" then "Search" else title
+  local searchItems = {}
+  if not compact or (title ~= "" and textWidth >= 48) then
+    table.insert(searchItems, label(if title == "" then "Search" else title, textWidth, title ~= ""))
+  end
+  table.insert(searchItems, ui.box({ flexGrow = 1, height = 1 }))
+  table.insert(searchItems, glyph("search"))
   add(ui.row({
     key = "search", gap = 6, height = controlHeight, align = "center", paddingH = 6, flexGrow = 1,
     fill = fill("search"), radius = 5, onClick = launcher, onHover = "onHover",
     tooltip = if title == "" then "Search apps and windows" else title,
-  }, {
-    label(search, math.max(54, width - visible * step - (if compact then 106 else 212)), title ~= ""),
-    ui.box({ flexGrow = 1, height = 1 }), glyph("search"),
-  }))
+  }, searchItems))
   barWidget.render(ui.row({
     width = width, height = controlHeight, gap = 2, align = "center",
   }, row))
@@ -165,7 +178,7 @@ local function event(kind, data)
   if kind == "WorkspacesChanged" then
     workspaces, selected = {}, nil
     for _, ws in ipairs(data.workspaces) do
-      if ws.output == screen.connector then
+      if ws.output == connector then
         table.insert(workspaces, ws)
         if ws.is_active then selected = ws end
       end

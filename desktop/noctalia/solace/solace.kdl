@@ -18,6 +18,19 @@ layout {
         urgent-color "#ff8984"
     }
     border { off; }
+    tab-indicator {
+        active-color "#ffe0c2"
+        inactive-color "#564c41"
+        urgent-color "#ff8984"
+    }
+    insert-hint { color "#ffe0c280"; }
+}
+
+recent-windows {
+    highlight {
+        active-color "#ffe0c2"
+        urgent-color "#ff8984"
+    }
 }
 
 window-rule {

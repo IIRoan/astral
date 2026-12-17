@@ -1,5 +1,5 @@
 -- Use the shell's sample cache and the optional package power sample in /run.
-local screen = require("./style.luau")
+local layout = require("./style.luau")
 noctalia.setUpdateInterval(2000)
 
 local function packagePower()
@@ -31,12 +31,12 @@ readLimits()
 local function warningColor(key, value)
   local range = limits[key]
   if not value or not range.high or range.high <= 0 then return nil end
-  local red = if noctalia.isDarkMode() then "#ff6e75" else "#cb161d"
+  local red = noctalia.isDarkMode() and "#ff6e75" or "#cb161d"
   if value >= range.high then return red end
   local start = range.start or range.high
   if value <= start then return nil end
 
-  local base = noctalia.getColor("on_surface") or (if noctalia.isDarkMode() then "#f2f2f2" else "#181818")
+  local base = noctalia.getColor("on_surface") or (noctalia.isDarkMode() and "#f2f2f2" or "#181818")
   -- A small tint at onset becomes solid red at the critical threshold.
   local amount = 0.25 + 0.75 * (value - start) / (range.high - start)
   local function channel(i)
@@ -57,31 +57,33 @@ end
 
 -- Each segment covers 10 percentage points, or 10 °C for the temperature.
 -- Fade the partially filled segment so even a light CPU load is visible.
-local function meter(value, color)
+local function meter(value, color, segmentWidth)
   local segments = {}
-  local level = (value or 0) / 10
+  local level = value / 10
   for i = 1, 10 do
     local fraction = math.clamp(level - (i - 1), 0, 1)
     segments[i] = ui.box({
-      width = if screen.compact then 2 else 2.5, height = 10, radius = 0.6,
-      fill = if fraction > 0 then color else "on_surface",
+      width = segmentWidth, height = 10, radius = 0.6,
+      fill = fraction > 0 and color or "on_surface",
       opacity = 0.16 + 0.84 * fraction,
     })
   end
-  return ui.row({ gap = if screen.compact then 1 else 1.1, align = "center" }, segments)
+  return ui.row({ gap = 1.1, align = "center" }, segments)
 end
 
 -- Keep the next meter still as the previous reading changes digit count.
 local readingWidths = { cpu_usage = 114, ram_pct = 141, cpu_temp = 103 }
-local wide = screen.width >= 1800
-local function reading(mark, key, value, text)
+local function reading(screen, mark, key, value, text)
   local color = warningColor(key, value)
+  local children = { mark }
+  if screen.segmentWidth then
+    table.insert(children, meter(value, color or "on_surface", screen.segmentWidth))
+  end
+  table.insert(children, label(text, color))
   return ui.row({
-    width = if wide then readingWidths[key] else nil,
-    gap = if screen.compact then 4 else 6, align = "center",
-  }, {
-    mark, meter(value, color or "on_surface"), label(text, color),
-  })
+    width = screen.wide and readingWidths[key] or nil,
+    gap = screen.segmentWidth and 6 or 4, align = "center",
+  }, children)
 end
 
 function update()
@@ -90,24 +92,27 @@ function update()
     barWidget.render(label("Monitor off", "on_surface_variant"))
     return
   end
+  local screen = layout()
   local cpu, temp = data.cpu.usagePercent, data.cpu.tempC
   local items = {
     ui.box({ width = 1, height = 16, fill = "on_surface", opacity = 0.15 }),
-    reading(caption("CPU"), "cpu_usage", cpu, string.format("%.0f%%", cpu)),
-    reading(caption("RAM"), "ram_pct", data.ram.usagePercent,
+    reading(screen, caption("CPU"), "cpu_usage", cpu, string.format("%.0f%%", cpu)),
+    reading(screen, caption("RAM"), "ram_pct", data.ram.usagePercent,
       string.format("%.1f GiB", data.ram.usedMb / 1024)),
-    reading(ui.glyph({ name = "temperature", size = 16, color = "on_surface_variant", opacity = 0.82 }), "cpu_temp", temp,
-      if temp then string.format("%.0f°C", temp) else "—"),
   }
+  if temp then
+    local icon = ui.glyph({ name = "temperature", size = 16, color = "on_surface_variant", opacity = 0.82 })
+    table.insert(items, reading(screen, icon, "cpu_temp", temp, string.format("%.0f°C", temp)))
+  end
   local power = packagePower()
-  if power and wide then
+  if power and screen.wide then
     table.insert(items, ui.row({ gap = 6, align = "center", height = 26, onClick = openPower,
       tooltip = "CPU package power · Click for history" }, {
       ui.glyph({ name = "bolt", size = 16, color = "on_surface_variant" }), label(power),
     }))
   end
-  barWidget.render(ui.row({ align = "center", gap = if wide then 8 elseif screen.compact then 10 else 16 }, items))
-  barWidget.setTooltip(if power then "CPU package · " .. power .. " · Right-click for history" else "System monitor")
+  barWidget.render(ui.row({ align = "center", gap = screen.wide and 8 or 10 }, items))
+  barWidget.setTooltip(power and "CPU package · " .. power .. " · Right-click for history" or "System monitor")
 end
 
 function onConfigChanged() readLimits() end
