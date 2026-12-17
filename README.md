@@ -20,7 +20,12 @@ top of Zirconium's container-focused image foundation.
 
 ## Install
 
-Switch an existing Fedora Atomic installation to Astral:
+The standard image ships **Astral** and **Niri**. An OS image switch changes
+which desktops are installed. GNOME and KDE Plasma are available at login
+only when installed in the target system. Their settings alone cannot provide
+a working session.
+
+To switch an existing Fedora Atomic installation to Astral, run
 
 ```bash
 sudo bootc switch ghcr.io/iiroan/astral:latest
@@ -31,7 +36,17 @@ to check container networking and local login overrides before updating.
 
 ## Desktop Defaults
 
-Astral starts Noctalia directly from Niri and reserves these shortcuts:
+The [Frame greeter](desktop/noctalia/frame) defaults to **Astral**. Use the
+session selector below the password field to choose **Niri** or another
+installed session. Log out to switch back. Existing local greeter configuration
+takes precedence.
+
+Astral starts Niri with a separate profile on the first login for each user.
+It enables the [Focus bar](desktop/noctalia/astral), numbered workspaces,
+performance meters, [Solace](desktop/noctalia/solace), Ruins wallpaper and
+Frame lock screen. CPU watts appear on supported Intel systems.
+
+### Shortcuts
 
 | Shortcut | Action |
 | --- | --- |
@@ -43,26 +58,23 @@ Astral starts Noctalia directly from Niri and reserves these shortcuts:
 | `Mod+T` | Terminal |
 | `Mod+E` | File manager |
 
-Put personal Niri overrides in `~/.config/niri/local.kdl` or system-wide
-overrides in `/etc/niri/local.kdl`. Curated Noctalia defaults live in
-`~/.config/noctalia/config.toml`; GUI changes are stored separately by
-Noctalia under `~/.local/state/noctalia/`.
+### Profile locations
 
-Noctalia's built-in launcher shares the shell's theme and update lifecycle.
-See the [launcher guide](docs/launcher.md) for returning from an older image
-that used Vicinae.
+The Astral session keeps its settings separate even for users who already
+have a Niri or Noctalia configuration. These paths follow the XDG base directories.
 
-On a fresh installation, the image provides the [Frame greeter](desktop/noctalia/frame).
-At first login Astral configures Niri and enables the [Astral plugin](desktop/noctalia/astral)
-with the Focus bar's Inbox styling, numbered workspaces and performance meters.
-The [Solace theme](desktop/noctalia/solace) sets the window styling, panels,
-Ruins wallpaper and lock screen. No repository checkout or manual plugin install
-is needed. Live CPU watts appear on supported Intel systems.
+| Setting | Default path |
+| --- | --- |
+| Astral Niri overrides | `~/.config/astral/desktop/niri/local.kdl` |
+| Astral Noctalia configuration | `~/.config/astral/desktop/noctalia/` |
+| Astral Noctalia GUI settings | `~/.local/state/astral/desktop/noctalia/settings.toml` |
+| Astral plugins and lock artwork | `~/.local/share/astral/desktop/noctalia/` |
+| Ordinary Niri and Noctalia | `~/.config/niri/` and `~/.config/noctalia/` |
 
-The desktop profile is added only for new homes without existing Niri or Noctalia
-settings. Astral keeps the image files under `/usr/share/astral/noctalia` and
-links them into the user's configuration and plugin directory. Use Noctalia
-Settings and `~/.config/niri/local.kdl` to override those defaults.
+Astral links its defaults from `/usr/share/astral/noctalia`. Use Noctalia
+Settings or `local.kdl` for personal changes. Login leaves shared app settings
+alone. App templates and automatic chezmoi updates are opt-in and can affect
+other sessions. See the [launcher guide](docs/launcher.md) for older images.
 
 The [Predator display profile](docs/display-color.md) corrects the SDR RGB
 range for the verified XB253Q unit, preserving shadow and highlight detail.

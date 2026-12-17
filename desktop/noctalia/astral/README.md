@@ -106,8 +106,9 @@ Check the connector shown on the row before pressing Enter.
 
 ## Try the local checkout
 
-New Astral accounts already have the plugin, bar and palette. These instructions
-are for development or older profiles without a plugin link.
+The Astral session already has the plugin, bar and palette. The following
+instructions modify the ordinary Noctalia profile for development or older
+installations without a plugin link.
 
 Tested with Noctalia 5.7.0, Niri 26.04 and Python 3. From the Astral repository
 root, make a [local plugin link](https://docs.noctalia.dev/noctalia/v5.7.0/plugins/development/workflow/)

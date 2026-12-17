@@ -1,4 +1,4 @@
-# Image defaults. Noctalia's GUI settings take precedence.
+# This profile is read only in the Astral session. GUI settings take precedence.
 [include]
 files = ["/usr/share/astral/noctalia/focus.toml"]
 
@@ -9,21 +9,34 @@ enabled = ["iiroan/astral"]
 mode = "dark"
 source = "custom"
 custom_palette = "Solace"
+sync_color_scheme = false
 
+# App templates can write to shared GTK, terminal and browser configs.
+# Enable the ones you want in Noctalia Settings.
 [theme.templates]
-builtin_ids = ["btop", "foot", "gtk3", "gtk4", "niri"]
-enable_builtin_templates = true
-community_ids = ["zen-browser", "zed", "discord", "starship"]
-enable_community_templates = true
-
-[theme.templates.user.solace_vesktop]
-input_path = "/usr/share/astral/noctalia/vesktop.css"
-output_path = "$XDG_CONFIG_HOME/vesktop/themes/Solace.theme.css"
-requires_path = "$XDG_CONFIG_HOME/vesktop/themes"
+builtin_ids = []
+community_ids = []
+enable_builtin_templates = false
+enable_community_templates = false
 
 [shell]
 font_family = "Adwaita Sans"
 setup_wizard_enabled = false
+polkit_agent = true
+password_style = "default"
+
+[shell.greeter_sync]
+auto_sync = true
+
+[lockscreen]
+enabled = true
+lock_before_suspend = true
+blurred_desktop = true
+blur_intensity = 0.55
+tint_intensity = 0.12
+
+[wallpaper]
+directory = "/usr/share/astral/skel/Pictures/Wallpapers"
 
 [wallpaper.default]
 path = "/usr/share/astral/skel/Pictures/Wallpapers/wallpaper-ruins.jpg"

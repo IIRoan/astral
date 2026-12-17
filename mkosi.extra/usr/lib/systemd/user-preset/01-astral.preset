@@ -5,8 +5,7 @@ enable astral-disk-health.timer
 enable astral-update-user-setup.timer
 enable astral-sync-noctalia-greeter.service
 enable astral-display-color.service
-enable chezmoi-init.service
-enable chezmoi-update.timer
+disable chezmoi-update.timer
 enable fcitx5.service
 enable foot-server.service
 enable foot-server.socket

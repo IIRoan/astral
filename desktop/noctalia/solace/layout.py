@@ -78,8 +78,10 @@ def write_private(path, content):
 
 def main():
     home = Path.home()
-    config = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config") / "noctalia/zz-astral-frame.toml"
-    wallpaper = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share") / "noctalia/solace/frame.svg"
+    config_root = os.getenv("NOCTALIA_CONFIG_HOME") or os.getenv("XDG_CONFIG_HOME") or home / ".config"
+    data_root = os.getenv("NOCTALIA_DATA_HOME") or os.getenv("XDG_DATA_HOME") or home / ".local/share"
+    config = Path(config_root) / "noctalia/zz-astral-frame.toml"
+    wallpaper = Path(data_root) / "noctalia/solace/frame.svg"
     if config.is_symlink() or (config.exists() and not config.read_text().startswith(MARKER)):
         return
     outputs = subprocess.check_output(["niri", "msg", "-j", "outputs"], timeout=1)

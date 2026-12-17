@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Keep the lifecycle of niri-session, with a separate user unit so another
+# session's niri.service overrides and Waybar dependencies stay out of Astral.
+set -eu
+if systemctl --user is-active --quiet graphical-session.target niri.service astral-niri.service; then
+    echo "A graphical session is already running for this user." >&2
+    exit 1
+fi
+
+export XDG_CURRENT_DESKTOP=niri XDG_SESSION_DESKTOP=astral XDG_SESSION_TYPE=wayland
+# Only pass through the session context. Never import another session's
+# NIRI_CONFIG, socket, or shell-specific Noctalia settings.
+keys=(XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE)
+for key in XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_DIRS XDG_SEAT XDG_VTNR XDG_SESSION_ID PATH; do
+    if [[ -n ${!key:-} ]]; then
+        keys+=("$key")
+    fi
+done
+systemctl --user import-environment "${keys[@]}"
+
+finish() {
+    systemctl --user start --job-mode=replace-irreversibly niri-shutdown.target || true
+    systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP NIRI_SOCKET
+}
+trap finish EXIT
+systemctl --user --wait start astral-niri.service

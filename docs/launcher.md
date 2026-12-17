@@ -6,6 +6,10 @@ and updates are managed by Noctalia; no separate launcher daemon is needed.
 
 ## Returning from an image with Vicinae
 
+In the **Astral** session use `~/.config/astral/desktop/niri/local.kdl` and
+validate `~/.config/astral/desktop/niri/config.kdl`. The paths below apply
+to the ordinary **Niri** session.
+
 Existing user overrides are preserved across image updates. If `Mod+Space`
 still starts Vicinae, change its binding in `~/.config/niri/local.kdl` to:
 

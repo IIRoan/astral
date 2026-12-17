@@ -8,19 +8,23 @@ so changing it leaves the [Frame greeter](../frame) and lock screen fonts alone.
 
 ## First login
 
-New Astral accounts get the [Niri layout](solace.kdl), [Noctalia profile](solace.toml),
-plugin, Solace palette and Ruins wallpaper automatically. Noctalia's settings
-and Niri's `local.kdl` take priority. System templates cover GTK, Foot, btop
-and Niri. Community templates depend on their availability and app-specific
-settings. First login requires no manual download.
+Choose **Astral** at login to use the [Niri layout](solace.kdl), [Noctalia
+profile](solace.toml), plugin, palette and Ruins wallpaper. The session keeps
+its Noctalia configuration, data and state in an `astral/desktop` directory
+under the corresponding XDG locations. Ordinary Niri keeps its own config.
+Set Astral overrides in `~/.config/astral/desktop/niri/local.kdl`.
+
+Application templates and desktop color-scheme sync are off by default.
+Enable specific templates in Noctalia Settings only if you want to change
+the corresponding app across sessions.
 
 Niri starts [the layout helper](layout.py) with the active outputs. It renders
-private artwork under `$XDG_DATA_HOME/noctalia/solace` using a generic icon if
-the account has no portrait. It writes `zz-astral-frame.toml` in the user's
-Noctalia config directory. Remove the first comment to manage this file
-yourself. The layout refreshes on the next Niri session. If any display is
-smaller than 1280 × 720 logical pixels or outside the supported aspect ratios
-(1.59 to 1.90), Noctalia uses its regular lock screen for the session.
+private artwork under `$XDG_DATA_HOME/astral/desktop/noctalia/solace` using
+a generic icon if the account has no portrait. It writes `zz-astral-frame.toml`
+in Astral's Noctalia config directory. Remove the first comment to manage
+that file yourself. The layout refreshes on the next Astral login.
+If any display is smaller than 1280 × 720 logical pixels or outside the
+supported aspect ratios (1.59 to 1.90), Noctalia uses its regular lock screen.
 
 ## Manual setup for an older installation
 

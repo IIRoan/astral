@@ -11,8 +11,14 @@ satellite_version="$(rpm -q --qf '%{VERSION}' xwayland-satellite)"
 rpm --define "astral_satellite_version $satellite_version" --eval \
     '%{lua:if rpm.vercmp(rpm.expand("%{astral_satellite_version}"), "0.8.3") < 0 then error("Xwayland Satellite 0.8.3 or newer is required") end}'
 niri validate --config /usr/share/factory/etc/niri/config.kdl
-noctalia-greeter sessions | grep -Fx Niri
-/usr/libexec/astral/frame/noctalia-greeter sessions | grep -Fx Niri
+# Replace the generic RPM default in the image only. Preserve local /etc
+# overrides at boot, including an administrator's choice of login session.
+ln -sfn /usr/share/factory/etc/greetd/config.toml /etc/greetd/config.toml
+for greeter in /usr/bin/noctalia-greeter /usr/libexec/astral/frame/noctalia-greeter; do
+    "$greeter" sessions | grep -Fx Niri
+    "$greeter" sessions | grep -Fx Astral
+done
+test -x /usr/libexec/astral/start-niri
 test -r /usr/libexec/astral/frame/assets/wallpaper-ruins.jpg
 test -r /usr/libexec/astral/frame/assets/fonts/tabler.ttf
 test -r /usr/libexec/astral/frame/assets/fonts/tabler.json
@@ -25,12 +31,20 @@ test -x /usr/libexec/astral/start-noctalia
     export HOME="$check_home"
     export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state"
     export XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
-    /usr/libexec/astral/chezmoi-init
-    test -r "$XDG_CONFIG_HOME/niri/solace.kdl"
-    test -r "$XDG_CONFIG_HOME/noctalia/palettes/Solace.json"
-    test -r "$XDG_CONFIG_HOME/noctalia/solace.toml"
-    niri validate --config "$XDG_CONFIG_HOME/niri/config.kdl"
-    noctalia plugins lint "$XDG_DATA_HOME/noctalia/plugins/astral"
+    export NOCTALIA_CONFIG_HOME="$XDG_CONFIG_HOME/astral/desktop"
+    export NOCTALIA_STATE_HOME="$XDG_STATE_HOME/astral/desktop"
+    export NOCTALIA_DATA_HOME="$XDG_DATA_HOME/astral/desktop"
+    mkdir -p "$XDG_CONFIG_HOME/niri" "$XDG_CONFIG_HOME/noctalia"
+    echo original > "$XDG_CONFIG_HOME/niri/config.kdl"
+    echo original > "$XDG_CONFIG_HOME/noctalia/config.toml"
+    /usr/libexec/astral/desktop-profile
+    /usr/libexec/astral/desktop-profile
+    grep -Fx original "$XDG_CONFIG_HOME/niri/config.kdl"
+    grep -Fx original "$XDG_CONFIG_HOME/noctalia/config.toml"
+    test -r "$NOCTALIA_CONFIG_HOME/noctalia/palettes/Solace.json"
+    test -r "$NOCTALIA_CONFIG_HOME/noctalia/config.toml"
+    niri validate --config "$NOCTALIA_CONFIG_HOME/niri/config.kdl"
+    noctalia plugins lint "$NOCTALIA_DATA_HOME/noctalia/plugins/astral"
     noctalia config validate
 )
 stat /usr/libexec/astral/noctalia-greeter-guard
@@ -45,8 +59,8 @@ test ! -e /usr/lib/systemd/system/thermald.service
 # with local changes. The preparation service also migrates Fedora 44 links.
 install -Dpm0644 /usr/share/astral/tuned/ppd.conf /etc/tuned/ppd.conf
 test -x /usr/libexec/astral/prepare-tuned-ppd
-grep -Fx 'L+ /etc/greetd/config.toml' /usr/lib/tmpfiles.d/99-astral-factory.conf
-grep -Fx 'C+ /var/lib/noctalia-greeter/greeter.toml 0640 greeter greeter - /usr/share/astral/noctalia-greeter.toml' /usr/lib/tmpfiles.d/99-astral-factory.conf
+grep -Fx 'L /etc/greetd/config.toml' /usr/lib/tmpfiles.d/99-astral-factory.conf
+grep -Fx 'C /var/lib/noctalia-greeter/greeter.toml 0640 greeter greeter - /usr/share/astral/noctalia-greeter.toml' /usr/lib/tmpfiles.d/99-astral-factory.conf
 grep -Fx 'ConditionFileIsExecutable=/usr/bin/noctalia' /usr/lib/systemd/user/astral-sync-noctalia-greeter.service
 grep -Fx 'ExecStartPre=/usr/libexec/astral/prepare-greetd-vt hide' /usr/lib/systemd/system/greetd.service.d/20-kmscon.conf
 grep -Fq 'noctalia msg greeter-sync' /usr/libexec/astral/sync-noctalia-greeter

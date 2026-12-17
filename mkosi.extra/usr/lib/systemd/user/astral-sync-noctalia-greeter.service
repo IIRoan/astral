@@ -3,6 +3,7 @@ Description=Sync Noctalia appearance to the login greeter
 PartOf=graphical-session.target
 After=graphical-session.target
 ConditionFileIsExecutable=/usr/bin/noctalia
+ConditionEnvironment=XDG_SESSION_DESKTOP=astral
 
 [Service]
 Type=oneshot

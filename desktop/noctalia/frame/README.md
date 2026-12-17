@@ -1,6 +1,6 @@
 # Frame for Astral
 
-Astral builds Frame from [Noctalia Greeter 1.7.3](https://github.com/noctalia-dev/noctalia-greeter/tree/v1.7.3) as part of the bootc image. The factory login manager launches it automatically. The image keeps the distribution's compositor, greeter and Niri session launcher. If the installed greeter version changes, an asset is missing or Frame exits with an error, the guard falls back to the packaged greeter. Both clients require a discoverable Niri session.
+Astral builds Frame from [Noctalia Greeter 1.7.3](https://github.com/noctalia-dev/noctalia-greeter/tree/v1.7.3) as part of the bootc image. The factory login manager launches it automatically. The image keeps the distribution's compositor, greeter and Niri session launcher. If the installed greeter version changes, an asset is missing or Frame exits with an error, the guard falls back to the packaged greeter. Both clients require a discoverable Niri session. Astral is the factory default. The session picker also offers ordinary Niri and other installed desktops. If the Astral entry is missing, the guard selects Niri.
 It uses Astral's packaged logo and [Ruins from Solace](https://github.com/IIRoan/solace/blob/a1759cc578427ee7504957ffea8afb8e0ed621ba/apps/web/public/assets/wallpaper-ruins.jpg).
 The image is downloaded at build time. The installed greeter needs no network or access to the user's home directory. The [Solace desktop theme](../solace) reuses the installed image for the desktop and lock screen.
 

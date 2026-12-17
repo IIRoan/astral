@@ -1,0 +1,12 @@
+[Unit]
+Description=Astral desktop on Niri
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target xdg-desktop-autostart.target
+After=graphical-session-pre.target
+Before=graphical-session.target xdg-desktop-autostart.target
+
+[Service]
+Slice=session.slice
+Type=notify
+ExecStartPre=/usr/libexec/astral/desktop-profile
+ExecStart=/usr/libexec/astral/start-niri

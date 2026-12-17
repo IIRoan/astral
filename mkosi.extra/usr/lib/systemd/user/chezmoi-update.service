@@ -1,8 +1,9 @@
 [Unit]
 Description=Chezmoi Update
+ConditionPathExists=%h/.config/astral/chezmoi/automatic
 
 [Service]
 ExecStart=mkdir -p %h/.config/astral/chezmoi
 ExecStart=touch %h/.config/astral/chezmoi/chezmoi.toml
-ExecStart=sh -c 'yes s | chezmoi apply --no-tty --keep-going -S /usr/share/astral/dotfiles --verbose --config %h/.config/astral/chezmoi/chezmoi.toml'
+ExecStart=sh -c 'yes s | chezmoi apply --less-interactive --no-tty --keep-going -S /usr/share/astral/dotfiles --verbose --config %h/.config/astral/chezmoi/chezmoi.toml'
 Type=oneshot

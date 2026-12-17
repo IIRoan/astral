@@ -10,6 +10,12 @@ attempt=1
 while [ "${attempt}" -le "${MAX_ATTEMPTS}" ]; do
     sessions="$(${GREETER} sessions 2>&1 || true)"
     if printf '%s\n' "${sessions}" | grep -Fxiq "${EXPECTED_SESSION}"; then
+        # If Astral is unavailable, keep the known-good Niri entry usable.
+        if [ "${1:-}" = --session ] && [ "${2:-}" = Astral ] &&
+           ! printf '%s\n' "$sessions" | grep -Fxq Astral; then
+            shift 2
+            set -- --session Niri "$@"
+        fi
         # Keep the distribution's compositor, session discovery and stock client.
         if [ -x "$FRAME" ] && [ -r "${FRAME%/*}/assets/wallpaper-ruins.jpg" ] &&
            [ -r "${FRAME%/*}/assets/fonts/tabler.ttf" ] && [ -r "${FRAME%/*}/assets/fonts/tabler.json" ] &&

@@ -251,13 +251,15 @@ toggle-firmware-notifications:
         fi
     fi
 
-# Update unmodified dotfiles from the image
+# Review and optionally apply shared dotfiles outside the Astral profile
 [group('Desktop')]
 update-dotfiles:
     #!/usr/bin/env bash
-    echo "Updating non-overwritten dotfiles to their latest in-image state"
-    yes s | chezmoi apply --no-tty --keep-going -S "{{ dotfiles_path }}" --verbose --config "$HOME/.config/astral/chezmoi/chezmoi.toml" &>/dev/null
-    echo "Updated dotfiles. This should not have touched anything on your system that you've configured yourself."
+    set -eu
+    dir="$HOME/.config/astral/chezmoi"
+    mkdir -p "$dir"
+    touch "$dir/chezmoi.toml"
+    chezmoi apply --interactive -S "{{ dotfiles_path }}" --verbose --config "$dir/chezmoi.toml"
 
 _dotfiles-reset $FILE="":
     #!/usr/bin/env bash
@@ -316,29 +318,22 @@ toggle-autorotation:
         fi
     fi
 
-# Toggle automatic dotfile updates
+# Opt into updates to shared app settings outside the Astral session
 [group('Desktop')]
 toggle-automatic-dotfiles:
     #!/usr/bin/env bash
-
-    if systemctl is-enabled --quiet --user chezmoi-update.timer ; then
-        if gum confirm --default=no "Would you like to disable automatic dotfile updates?" ; then
+    set -eu
+    dir="$HOME/.config/astral/chezmoi"
+    if [[ -f "$dir/automatic" ]]; then
+        if gum confirm "Disable automatic updates to shared dotfiles?"; then
             systemctl disable --quiet --now --user chezmoi-update.timer
-            systemctl mask --quiet --now --user chezmoi-update.timer
-            systemctl disable --quiet --now --user chezmoi-init.service
-            systemctl mask --quiet --user chezmoi-init.service
-            echo "Disabled dotfile updates"
-            exit 0
+            rm -f "$dir/automatic"
         fi
-    else
-        if gum confirm "Would you like to enable dotfiles updates?" ; then
-            systemctl unmask --quiet --user chezmoi-init.service
-            systemctl enable --quiet --user chezmoi-init.service
-            systemctl unmask --quiet --user chezmoi-update.timer
-            systemctl enable --quiet --now --user chezmoi-update.timer
-            echo "Enabled dotfile updates"
-            exit 0
-        fi
+    elif gum confirm --default=no "Enable automatic updates to shared dotfiles, including Niri, Noctalia, GTK and Foot?"; then
+        mkdir -p "$dir"
+        touch "$dir/automatic"
+        systemctl unmask --quiet --user chezmoi-update.timer
+        systemctl enable --quiet --now --user chezmoi-update.timer
     fi
 
 # Toggle the fcitx5 input method

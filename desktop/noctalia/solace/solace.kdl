@@ -1,3 +1,9 @@
+include "/usr/share/astral/dotfiles/system/niri/astral.kdl"
+
+environment {
+    ASTRAL_SESSION "1"
+}
+
 // Mod+Slash still opens the shortcut list on demand.
 hotkey-overlay { skip-at-startup; }
 
@@ -18,3 +24,6 @@ window-rule {
     geometry-corner-radius 8
     draw-border-with-background false
 }
+
+// Session-specific overrides sit beside this entrypoint.
+include optional=true "local.kdl"
