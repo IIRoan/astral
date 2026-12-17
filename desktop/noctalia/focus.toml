@@ -23,7 +23,7 @@ start = ["focus-clock", "focus-date", "focus-stats"]
 center = ["focus"]
 end = [
     "tray", "network", "bluetooth", "focus-rule-a",
-    "volume", "brightness", "focus-charge", "power_profile", "focus-rule-b",
+    "volume", "brightness", "focus-travel", "focus-charge", "power_profile", "focus-rule-b",
     "control-center", "session"
 ]
 
@@ -80,6 +80,9 @@ middle = "volume-mute"
 type = "brightness"
 show_label = true
 show_when_unavailable = false
+
+[widget.focus-travel]
+type = "iiroan/astral:travel"
 
 [widget.focus-charge]
 type = "iiroan/astral:charge"

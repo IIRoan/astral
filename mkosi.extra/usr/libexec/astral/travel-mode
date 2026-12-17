@@ -1,0 +1,196 @@
+#!/usr/bin/python3 -I
+"""Interactive Travel Mode for Astral's single encrypted system volume."""
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def system_disk():
+    # Resolve the mounted system volume, never a user-selected file or USB disk.
+    source = read("findmnt", "-nro", "SOURCE", "-T", "/var").split("[")[0]
+    match = re.fullmatch(r"/dev/mapper/luks-([0-9a-f-]{36})", source)
+    require(match, "Expected Astral's encrypted /var volume.")
+    uuid = match[1]
+    mapping = Path(source).resolve(strict=True)
+    parent, = (Path("/sys/class/block") / mapping.name / "slaves").iterdir()
+    disk = "/dev/" + parent.name
+    require(read("sudo", "cryptsetup", "luksUUID", disk) == uuid, "Disk UUID mismatch.")
+    args = Path("/proc/cmdline").read_text().split()
+    ids = {a.split("=")[1].removeprefix("luks-") for a in args
+           if a.startswith(("rd.luks.uuid=", "rd.luks.name="))}
+    require(ids == {uuid}, "Expected one matching boot volume.")
+    require(not any(a.startswith(("rd.luks.key=", "luks.key=")) for a in args),
+            "A boot key file is configured. Review it before travelling.")
+    if Path("/etc/crypttab").exists():
+        for line in read("sudo", "cat", "/etc/crypttab").splitlines():
+            fields = line.partition("#")[0].split()
+            if fields:
+                require(len(fields) >= 2 and fields[1] in ("UUID=" + uuid, "/dev/disk/by-uuid/" + uuid)
+                        and (len(fields) == 2 or fields[2] in ("none", "-")),
+                        "Custom crypttab configuration. Check other unlock methods manually.")
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    return disk, state / "astral" / ("travel-" + uuid)
+
+
+def metadata(disk):
+    return json.loads(read("sudo", "cryptsetup", "luksDump", "--dump-json-metadata", disk))
+
+
+def inspect(data):
+    slots = data["keyslots"].copy()
+    tpm = None
+    recovery = {}
+    seen = set()
+    for name, token in data["tokens"].items():
+        kind = token["type"]
+        require(kind in ("systemd-recovery", "systemd-tpm2"),
+                "Another unlock token exists. Travel Mode cannot verify this configuration.")
+        slot, = token["keyslots"]
+        require(slot in slots and slot not in seen, "Unexpected shared or missing keyslot.")
+        seen.add(slot)
+        if kind == "systemd-tpm2":
+            require(tpm is None, "Multiple TPM enrollments. Review them before travelling.")
+            tpm = token
+            slots.pop(slot)
+        else:
+            recovery[name] = token
+    require(slots, "No independent keyslot. Run ajust secure-tpm2 to prepare recovery first.")
+    return tpm, slots, recovery
+
+
+def verify(disk, slots, secret):
+    for slot in slots:
+        result = subprocess.run(["sudo", "-n", "cryptsetup", "open", "--type", "luks2",
+                                 "--test-passphrase", "--disable-external-tokens",
+                                 "--key-slot", slot, "--key-file=-", disk], input=secret,
+                                stderr=subprocess.DEVNULL)
+        if result.returncode == 0:
+            return
+    raise ValueError("Could not verify an independent disk passphrase or recovery key.")
+
+
+def check_boot():
+    require(read("sudo", "env", "LC_ALL=C", "mokutil", "--sb-state") == "SecureBoot enabled",
+            "Enable Secure Boot and shim validation first.")
+    rows = json.loads(read("sudo", "systemd-analyze", "--json=short", "pcrs", "7", "14"))
+    values = {row["nr"]: row.get("sha256", "") for row in rows}
+    for nr in (7, 14):
+        value = values.get(nr, "")
+        require(re.fullmatch("[a-fA-F0-9]{64}", value) and value.lower() not in ("0"*64, "f"*64),
+                "Secure Boot or shim measurements are unavailable.")
+
+
+def change(disk, marker=None):
+    before = metadata(disk)
+    tpm, slots, recovery = inspect(before)
+    print(f"\nSystem disk: {disk}")
+    if tpm:
+        if marker:
+            marker.unlink(missing_ok=True)
+        print("Current mode: Normal (Travel Mode OFF)")
+    elif marker and marker.is_file():
+        print("Current mode: Travel Mode ON (TPM unlock removed)")
+    else:
+        print("Current mode: No TPM enrollment. Travel Mode has not been confirmed.")
+    print("Travel Mode controls TPM unlock only. Separate key files or old header backups")
+    print("can still allow access. Keep those and your recovery key away from this laptop.")
+    if tpm:
+        print("Current TPM PIN:", "required" if tpm.get("tpm2-pin") else "none")
+        print("TPM enrolled. Turning Travel Mode ON removes this enrollment, including its PIN.")
+        print("You will need your disk passphrase or recovery key at startup, even after updates.")
+        print("Turning it off later creates a fresh PCR 7+14 enrollment. Previous policies are lost.")
+        action = "Turn ON Travel Mode and remove TPM unlock?"
+    else:
+        print("No TPM enrollment. Leave this unchanged for travel or set up TPM unlock.")
+        print("Turning Travel Mode OFF lets the TPM unlock the disk on trusted boots.")
+        print("Without a PIN the disk may unlock before login. Keep your recovery key for updates.")
+        action = "Turn OFF Travel Mode and enroll this TPM using PCRs 7+14?"
+    if subprocess.run(["gum", "confirm", "--default=false", action]).returncode:
+        return False
+    if not tpm:
+        check_boot()
+        pin = read("gum", "choose", "--header=Require a PIN at startup?", "Cancel", "Require PIN", "No PIN")
+        if pin not in ("Require PIN", "No PIN"):
+            return False
+    print("Use your disk credential, which may differ from your login password.")
+    secret = subprocess.check_output(["systemd-ask-password", "-n", "--echo=no", "--timeout=0",
+                                      "Disk passphrase or recovery key:"])
+    require(secret, "Empty credential.")
+    verify(disk, slots, secret)
+    print("Credential verified. Save it offline. Do not edit disk keys in another window.")
+    if tpm:
+        print("After applying, fully shut down. Sleep leaves this session unlocked.")
+    elif pin == "No PIN":
+        print("You chose automatic unlock without a startup PIN.")
+    if subprocess.run(["gum", "confirm", "--default=false", "Apply this change to the disk now?"]).returncode:
+        return False
+    subprocess.run(["sudo", "-v"], check=True)
+    require(metadata(disk) == before, "Disk settings changed. Start again.")
+    # Invalidate the desktop hint before a write, including interrupted restores.
+    if marker:
+        marker.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        marker.unlink(missing_ok=True)
+    if tpm:
+        options = ["--wipe-slot=tpm2"]
+    else:
+        print("Confirm your disk credential again if requested by systemd.")
+        options = ["--tpm2-device=auto", "--tpm2-pcrs=7+14",
+                   "--tpm2-with-pin=" + ("yes" if pin == "Require PIN" else "no")]
+    subprocess.run(["sudo", "-n", "systemd-cryptenroll", *options, disk], check=True)
+    current, remaining, tokens = inspect(metadata(disk))
+    require((remaining, tokens) == (slots, recovery), "Recovery keyslot metadata changed.")
+    verify(disk, remaining, secret)
+    if tpm:
+        require(current is None, "TPM removal could not be verified.")
+        print("Travel Mode ON. TPM enrollment removed and recovery verified.")
+        if marker:
+            try:
+                marker.touch(mode=0o600, exist_ok=False)
+            except OSError:
+                print("Could not save the top bar indicator. Review disk unlock before travel.")
+        print("This session is still unlocked. Save your work and fully shut down before travel.")
+        print("Sleep is insufficient. Test a cold boot with your disk credential before leaving.")
+    else:
+        require(current and current["tpm2-pcrs"] == [7, 14]
+                and current.get("tpm2-pin", False) == (pin == "Require PIN"),
+                "TPM policy verification failed.")
+        print("Travel Mode OFF. PCR 7+14 enrollment and recovery verified.")
+        print("Test a reboot with your recovery credential available.")
+    return True
+
+
+def main():
+    print("Astral  /  Travel Mode\n")
+    print("Review TPM disk unlock for the next boot. Opening this tool changes nothing.")
+    print("Administrator access is needed to read the disk settings.")
+    try:
+        if subprocess.run(["gum", "confirm", "--default=false", "Review disk unlock?"]).returncode:
+            return 0
+        subprocess.run(["sudo", "-v"], check=True)
+        if not change(*system_disk()):
+            print("Canceled. No changes made.")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, KeyboardInterrupt) as error:
+        print("Travel Mode could not be confirmed.", error)
+        print("Keep your recovery credential. Check the disk before rebooting or relying on Travel Mode.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    status = main()
+    try:
+        input("\nPress Enter to close.")
+    except (EOFError, KeyboardInterrupt):
+        pass
+    raise SystemExit(status)

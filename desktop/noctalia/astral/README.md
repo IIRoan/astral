@@ -22,6 +22,7 @@ The [Solace theme](../solace) supplies the bar, panel and meter colors.
 | Tray icons | Use each running app’s own actions and menu |
 | Volume | Scroll to adjust. Right-click or middle-click to mute |
 | Brightness | Scroll to adjust on displays that Noctalia can control |
+| Plane beside the battery | Hover for the last verified Travel Mode status. Open Travel Mode in the launcher to check the disk |
 | Battery | Open Noctalia’s Power tab |
 | Power profile beside the battery | Click to cycle forward, right-click to go back, or scroll. Middle-click to return to Balanced |
 | Sliders | Click for Control Center or right-click for full settings |

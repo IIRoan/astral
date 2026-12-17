@@ -145,6 +145,12 @@ if ! sudo cmp -s -- "$work/original" "$work/current"; then
   echo 'The disk header changed during setup; the replacement was not applied. Run setup again.' >&2
   exit 1
 fi
+# Re-enrollment outside Travel Mode also invalidates this user's bar hint.
+for hint in "${XDG_STATE_HOME:-$HOME/.local/state}"/astral/travel-????????-????-????-????-????????????; do
+  if [[ -f "$hint" && "/dev/disk/by-uuid/${hint##*/travel-}" -ef "$crypt_disk" ]]; then
+    rm -f -- "$hint"
+  fi
+done
 sudo cryptsetup luksHeaderRestore --batch-mode "$crypt_disk" --header-backup-file "$work/candidate"
 echo 'TPM2 enrollment now binds to Secure Boot/shim PCRs 7+14.'
 echo 'Keep the verified recovery credential available and test a normal reboot.'

@@ -148,6 +148,7 @@ name = Path(sys.argv[0]).name
 args = sys.argv[1:]
 if name == "sudo":
     if args == ["-v"]: sys.exit(0)
+    if args[0] == "-n": args = args[1:]
     os.execvp(args[0], args)
 elif name == "gum":
     counter = Path(os.environ["WIZARD_COUNTER"])
@@ -207,6 +208,48 @@ else: raise AssertionError(name)
         run(["cryptsetup", "open", "--type", "luks2", "--test-passphrase",
              "--disable-external-tokens", "--key-file=-", str(restored)], recovery_input=key.read_text())
         print("PASS: guided setup creates recovery, migrates policy, and produces a restorable private header backup", flush=True)
+
+        # Bypass only mounted-volume discovery. Use the same private emulator,
+        # real LUKS slots and scripted terminal prompts as the recovery wizard.
+        marker = root / "state-hints/travel-test"
+
+        def travel(answers, credential=key, succeeds=True, pin=None):
+            counter = root / "travel-counter"
+            counter.unlink(missing_ok=True)
+            test_env = wizard_env | {
+                "WIZARD_COUNTER": str(counter), "WIZARD_ANSWERS": json.dumps(answers),
+                "WIZARD_KEY": str(credential),
+            }
+            if pin:
+                test_env["NEWPIN"] = pin
+            return run([sys.executable, "-I", "-c",
+                        "import runpy,sys; runpy.run_path(sys.argv[1])['change'](sys.argv[2], __import__('pathlib').Path(sys.argv[3]))",
+                        str(secure_helper.with_name("travel-mode")), str(image), str(marker)],
+                       test_env=test_env, succeeds=succeeds)
+
+        original = metadata()
+        travel([1])
+        travel([0], bad_key, succeeds=False)
+        travel([0, 1])
+        assert metadata() == original and not marker.exists()
+        assert "Current mode: Normal" in travel([1]).stdout
+        assert "Travel Mode ON" in travel([0, 0]).stdout
+        assert not tpm_tokens()
+        recover()
+        assert marker.is_file() and marker.stat().st_size == 0
+        assert "Current mode: Travel Mode ON" in travel([1]).stdout
+        removed = metadata()
+        travel([0, "Cancel"])
+        assert metadata() == removed and marker.exists()
+        assert "Travel Mode OFF" in travel([0, "No PIN", 0]).stdout
+        assert not marker.exists()
+        marker.touch()
+        assert "Current mode: Normal" in travel([1]).stdout
+        assert not marker.exists()
+        assert tpm_tokens()[0]["tpm2-pcrs"] == [7, 14]
+        assert metadata()["keyslots"]["0"] == password_slot
+        recover()
+        print("PASS: Travel Mode cancels safely, rejects wrong keys and round-trips TPM unlock", flush=True)
 
         def replace(*, credential=key, tpm_device=device, with_pin=False, succeeds=True):
             counter = root / "replace-counter"
@@ -283,6 +326,10 @@ else: raise AssertionError(name)
 
         # These fixed credentials belong only to the private emulator fixture.
         env["NEWPIN"] = "disposable-vtpm-pin"
+        assert "Travel Mode ON" in travel([0, 0]).stdout
+        assert "Travel Mode OFF" in travel([0, "Require PIN", 0], pin=env["NEWPIN"]).stdout
+        assert tpm_tokens()[0]["tpm2-pin"] is True
+        recover()
         replace(with_pin=True)
         assert tpm_tokens()[0]["tpm2-pin"] is True
         env["PIN"] = env["NEWPIN"]

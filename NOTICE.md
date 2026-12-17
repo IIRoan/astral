@@ -20,3 +20,6 @@ paths, branding, desktop-shell integration, and selected default configuration.
 Astral's four-point star is adapted from [GitHub Next](https://githubnext.com/),
 with symmetric corner arcs and a white finish. These shapes are used in
 `assets/logos/`, the terminal artwork, and the installer sidebar logo.
+
+Travel Mode uses the [Tabler Plane outline](https://github.com/tabler/tabler-icons/blob/e38c1c2c9bce814509e68e0da4c02e1438d9231c/icons/outline/plane.svg)
+with the Solace primary stroke color. The [MIT license](mkosi.extra/usr/share/licenses/astral/tabler-icons-LICENSE) is included in the image.

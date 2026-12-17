@@ -148,3 +148,33 @@ CI runs this test as part of the required `Image checks` result.
 On Fedora, the test prerequisites are `swtpm`, `tpm2-tools`, `cryptsetup`, and
 `systemd-cryptenroll`. A non-root invocation uses an unprivileged user namespace.
 The emulator test does not replace the target-machine reboot checklist above.
+
+## Travel Mode
+
+Press **Super+Space**, search for **Travel Mode** and open it. Review requires
+administrator access. The tool reads the actual LUKS2 header each time. It
+supports a single Astral boot volume with a standard encrypted /var mapping,
+ordinary passphrase or systemd recovery slots and at most one TPM enrollment.
+
+- **Before leaving**, choose **Turn ON**. Enter a working disk passphrase or
+  recovery key and confirm removal of the TPM enrollment. Your login password
+  only works if it is also a disk passphrase. Keep a separate offline copy.
+- Save your work, test a cold boot and **shut down fully** before handing over
+  the computer. Sleep and screen lock leave the running system unlocked.
+- **After returning**, open Travel Mode again. If no TPM is enrolled, you can
+  enroll the current TPM with PCRs 7+14 and explicitly choose whether to require
+  a startup PIN. This creates a fresh policy. Previous custom settings and PINs
+  are not restored. Test a reboot with your recovery credential available.
+
+Removal persists across OS rollbacks. No TPM enrollment can also mean TPM
+unlock was never configured. This tool controls TPM enrollment only. Check
+for separate key files, custom initramfs unlock methods and old header backups
+that could still grant access. Keep recovery media separate from the laptop.
+If interrupted, reopen the tool and review the current state before rebooting.
+
+The Focus bar shows a plane beside the battery after this user enables Travel
+Mode and recovery verification succeeds. The indicator uses an empty per-volume
+file in the user's Astral state directory. It survives reboot and disappears
+when restoring TPM unlock. Other users, manual header edits and older tools can
+leave this hint missing or stale. To check the actual enrollment, open Travel
+Mode and choose **Review disk unlock**. You can cancel after reading the status.
