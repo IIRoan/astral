@@ -110,6 +110,61 @@ print(os.environ['BTRFS'])
         self.assertIn("timer enabled; service failed (exit-code)", result.stdout)
         self.assertEqual(self.notifications(), [])
 
+    def test_waiting_for_first_update_is_not_a_skip_or_success(self):
+        self.env["UNITS"] = json.dumps({
+            "system:bootc-fetch-apply-updates.timer": {"NextElapseUSecRealtime": "tomorrow"},
+            "system:bootc-fetch-apply-updates.service": {"ConditionResult": "no", "ConditionTimestamp": ""},
+        })
+        result = self.run_helper("update-health", "--notify")
+        self.assertIn("System image: timer enabled; service inactive (not yet run); next tomorrow", result.stdout)
+        self.assertNotIn("skipped", result.stdout)
+        self.assertEqual(self.notifications(), [])
+
+    def test_actually_skipped_user_install_is_still_reported(self):
+        self.env["UNITS"] = json.dumps({
+            "user:astral-flatpak-update.service": {"ConditionResult": "no", "ConditionTimestamp": "today"},
+        })
+        result = self.run_helper("update-health", "--notify")
+        self.assertIn("User Flatpaks: timer enabled; service inactive (skipped)", result.stdout)
+        self.assertEqual(result.stdout.count("Last run skipped"), 1)
+        self.assertEqual(self.notifications(), [])
+
+    def test_preinstall_marker_requires_installed_or_previously_managed_apps(self):
+        unit = (HELPERS.parents[1] / "lib/systemd/system/flatpak-preinstall.service").read_text()
+        self.assertIn("After=network-online.target flatpak-add-flathub-repos.service", unit)
+        self.assertLess(unit.index("flatpak preinstall -y"), unit.index("check-flatpak-preinstall"))
+        self.assertLess(unit.index("check-flatpak-preinstall"), unit.index("touch /var/lib/astral/preinstall-finished"))
+        config = self.tmp / "config"
+        config.write_text("[core]\n")
+        policy = self.tmp / "policy"
+        policy.mkdir()
+        helper = (HELPERS / "check-flatpak-preinstall").read_text()
+        helper = helper.replace("/var/lib/flatpak/repo/config", str(config))
+        helper = helper.replace("/etc/flatpak/preinstall.d", str(policy))
+        helper = helper.replace("/usr/share/flatpak", str(HELPERS.parents[1] / "share/flatpak"))
+        self.stub("flatpak", """
+import os, sys
+assert sys.argv[1:] == ["list", "--system", "--app", "--columns=application"]
+print(os.environ["INSTALLED"])
+""")
+
+        def verify(installed, expected):
+            result = subprocess.run(["bash", "-c", helper], env=self.env | {"INSTALLED": installed},
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, expected, result.stderr)
+            return result.stderr
+
+        apps = "org.gnome.TextEditor\nio.github.kolunmi.Bazaar"
+        manager = "org.virt_manager.virt-manager"
+        self.assertIn("org.gnome.TextEditor", verify("", 1))
+        self.assertIn(manager, verify(apps, 1))
+        verify(apps + "\n" + manager, 0)
+        config.write_text(f"[core]\nxa.preinstalled=app/org.example.Other/aarch64/stable;app/{manager}/aarch64/stable\n")
+        verify(apps, 0)
+        (policy / "local.preinstall").write_text("[Flatpak Preinstall org.gnome.TextEditor]\nInstall=false\n")
+        verify("io.github.kolunmi.Bazaar", 0)
+        self.assertIn("io.github.kolunmi.Bazaar", verify("", 1))
+
     def test_failure_notification_repeats_daily_and_clears_after_recovery(self):
         self.set_failure()
         self.run_helper("update-health", "--notify")

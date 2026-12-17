@@ -61,7 +61,7 @@ jobs:
       - name: Check maintenance and build shell scripts
         run: |
           shellcheck mkosi.extra/usr/bin/luks-tpm2-autounlock \
-            mkosi.extra/usr/libexec/astral/{update-health,disk-health,update-user-setup,firmware-update-check,composefs-remount,sync-noctalia-greeter,prepare-tuned-ppd,secure-tpm2} \
+            mkosi.extra/usr/libexec/astral/{update-health,disk-health,update-user-setup,firmware-update-check,composefs-remount,sync-noctalia-greeter,prepare-tuned-ppd,secure-tpm2,check-flatpak-preinstall} \
             mkosi.profiles/brew/mkosi.extra/usr/libexec/astral/{brew-locked,install-brew-lock} \
             mkosi.extra/usr/libexec/astral/{desktop-profile,session,start-niri,start-noctalia,noctalia-greeter-guard} \
             build-scripts/ensure-tool build-scripts/build-display-color build-scripts/build-noctalia \

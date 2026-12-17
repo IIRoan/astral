@@ -1,7 +1,7 @@
 [Unit]
 Description=Preinstall Flatpaks
-After=network-online.target
-Wants=network-online.target
+After=network-online.target flatpak-add-flathub-repos.service
+Wants=network-online.target flatpak-add-flathub-repos.service
 ConditionPathExists=/usr/bin/flatpak
 ConditionPathExists=!/var/lib/astral/preinstall-finished
 Documentation=man:flatpak-preinstall(1)
@@ -10,10 +10,11 @@ Documentation=man:flatpak-preinstall(1)
 Type=oneshot
 ExecStart=mkdir -p /var/lib/astral
 ExecStart=/usr/bin/flatpak preinstall -y
+ExecStart=/usr/libexec/astral/check-flatpak-preinstall
 ExecStart=touch /var/lib/astral/preinstall-finished
 RemainAfterExit=true
 Restart=on-failure
-RestartSec=30
+RestartSec=5min
 
 [Install]
 WantedBy=multi-user.target
