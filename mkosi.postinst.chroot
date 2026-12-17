@@ -23,6 +23,7 @@ test -x /usr/bin/noctalia-greeter-compositor
 foot --check-config --config=/usr/share/astral/recovery.ini
 test -x /usr/libexec/astral/start-niri
 test -x /usr/libexec/astral/start-noctalia
+python3 -IB "$SRCDIR/desktop/noctalia/solace/defaults.py" /usr/share/astral/noctalia
 (
     # Validate exactly the new account's links and merged defaults in the image.
     check_home=$(mktemp -d)
@@ -30,6 +31,13 @@ test -x /usr/libexec/astral/start-noctalia
     export HOME="$check_home"
     export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state"
     export XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
+    export XDG_DATA_DIRS=/usr/share/astral/noctalia/share:/usr/local/share:/usr/share
+    export XDG_CONFIG_DIRS=/usr/share/astral/noctalia/xdg:/etc/xdg
+    export GSETTINGS_BACKEND=memory
+    fc-match -f '%{family}\n' 'Inter Variable' | grep -Fx 'Inter Variable'
+    gsettings get org.gnome.desktop.interface color-scheme | grep -Fx "'prefer-dark'"
+    gsettings get org.gnome.desktop.interface gtk-theme | grep -Fx "'Solace'"
+    foot --check-config --config=/usr/share/astral/noctalia/xdg/foot/foot.ini
     export NOCTALIA_CONFIG_HOME="$XDG_CONFIG_HOME/astral/desktop"
     export NOCTALIA_STATE_HOME="$XDG_STATE_HOME/astral/desktop"
     export NOCTALIA_DATA_HOME="$XDG_DATA_HOME/astral/desktop"
@@ -99,6 +107,8 @@ fc-cache --force --really-force --system-only --verbose # recreate font-cache to
 # These files NEED to be on the image.
 grep -F -e "Comment=Central repository of Flatpak applications" /usr/share/flatpak/remotes.d/flathub.flatpakrepo
 stat /usr/share/flatpak/remotes.d/flathub.flatpakrepo
+test -x /usr/libexec/astral/check-flatpak-preinstall
+test -s /usr/share/flatpak/preinstall.d/astral.preinstall
 stat /usr/bin/luks*tpm*
 stat /usr/share/astral/just/00-start.just
 stat /usr/share/zirconium/zdots/system/niri/zirconium.kdl

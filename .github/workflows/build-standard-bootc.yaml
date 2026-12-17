@@ -49,10 +49,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential pkg-config libwayland-dev libwayland-bin luajit
-      - name: Check battery, travel and CPU power widgets
+      - name: Check Focus bar widgets
         run: |
           luajit tests/test_astral_charge.lua
           luajit tests/test_astral_travel.lua
+          luajit tests/test_astral_metrics.lua
           luajit tests/test_astral_power_history.lua
       - name: Check update and recovery behavior
         run: python3 -m unittest discover -s tests -v
@@ -61,7 +62,7 @@ jobs:
       - name: Check maintenance and build shell scripts
         run: |
           shellcheck mkosi.extra/usr/bin/luks-tpm2-autounlock \
-            mkosi.extra/usr/libexec/astral/{update-health,disk-health,update-user-setup,firmware-update-check,composefs-remount,sync-noctalia-greeter,prepare-tuned-ppd,secure-tpm2} \
+            mkosi.extra/usr/libexec/astral/{update-health,disk-health,update-user-setup,firmware-update-check,composefs-remount,sync-noctalia-greeter,prepare-tuned-ppd,secure-tpm2,check-flatpak-preinstall} \
             mkosi.profiles/brew/mkosi.extra/usr/libexec/astral/{brew-locked,install-brew-lock} \
             mkosi.extra/usr/libexec/astral/{desktop-profile,session,start-niri,start-noctalia,noctalia-greeter-guard} \
             build-scripts/ensure-tool build-scripts/build-display-color build-scripts/build-noctalia \

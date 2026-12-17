@@ -4,6 +4,27 @@ Astral builds its standard AMD64 and ARM64 images and the mkosi tools tree on
 Fedora 45. Existing installations receive the image through the normal bootc
 update path; no reinstall is needed. Complete these checks before staging it.
 
+## Checking an installation in Virtual Machine Manager
+
+For a small test guest, use UEFI, two virtual CPUs, 4 GiB of RAM and a
+Virtio display with 3D acceleration. Eject the ISO after Anaconda finishes,
+boot the installed disk and choose **Astral**. At 1280 × 800 the bar should
+show CPU and memory values clear of the numbered workspaces. A VM may have
+no battery, brightness control, CPU temperature sensor or energy counter.
+Check the terminal with `Mod+T`, the launcher with `Mod+Space` and Control
+Center with `Mod+S`.
+
+If the guest gets a DHCP lease but cannot reach its gateway, check the
+return route on the host with `ip route get <guest-ip> from <bridge-ip>`.
+A VPN exit node can route replies away from the libvirt bridge. In that
+case, select **Usermode networking** for the test VM's NIC to use the
+host's connection. Check `nmcli general` and `ntp-ctl status` in the guest
+once it is online. Astral uses ntpd-rs for clock synchronization.
+
+Check `systemctl --failed` and `systemctl --user --failed` at least two
+minutes after login. On a read-only `/boot`, the GRUB boot-success writer
+should be skipped. Writable deployments still use Fedora's normal service.
+
 ## Container networking
 
 Fedora 45 uses Podman 6 and Netavark 2, which remove the iptables firewall
@@ -28,6 +49,26 @@ installation should already use SQLite, cgroups v2 and pasta. Follow
 [Podman's migration guidance](https://fedoraproject.org/wiki/Changes/Podman6)
 if it still uses a removed component; do not reset container storage to work
 around a migration error.
+
+## Checking first-boot updates
+
+Run `ajust status` to see the next system image and Flatpak checks. A
+timer can be enabled and waiting for its first scheduled run. A skipped
+run means systemd actually evaluated a condition and it did not match.
+For example, the per-user Flatpak timer skips accounts without a user
+installation. Use `ajust check-update` to query the signed image without
+staging an upgrade.
+
+On a new installation, check `flatpak list --system --app` for Text Editor,
+Bazaar and Virtual Machine Manager. If the machine was offline at first
+boot, check `journalctl -b -u flatpak-preinstall.service` after reconnecting.
+Setup retries incomplete installs every five minutes. It respects Flatpak's
+record of previously managed apps and local preinstall policies.
+
+If an older image already marked setup complete with no applications, the
+marker is preserved. To restore a missing app, select its ID from
+`/usr/share/flatpak/preinstall.d/astral.preinstall` and install just that
+app with `flatpak install --system flathub APP_ID`.
 
 ## Login and VPN configuration
 
@@ -159,11 +200,44 @@ without archiving older copies. Set the repository variable `ISO_R2_BUCKET` to t
 bucket name to enable publication.
 Removing this variable pauses publication while keeping ISO builds available.
 
-The upload job checks the production digest again and verifies the local
-SHA-256 before replacing the ISO. It checks the remote size, multipart ETag
-and SHA-256 metadata before publishing `<filename>.sha256`. If publishing
-fails, the GitHub artifact remains available. Re-run the failed job while
-the source still matches `latest`, or start a fresh production build.
+The dedicated bucket holds one installer and its checksum. Allow a short
+download gap during replacement. The 6 GB installer limit leaves 4 GB of the
+10 GB account budget for other buckets. Check their usage separately before
+publishing if it has grown. Unrelated objects and unfinished multipart uploads
+stop the job without cleanup.
+
+Before the gap the job checks the current production digest, verifies the
+new ISO, downloads the previous installer to the runner and checks its size,
+SHA-256 metadata and multipart ETag. It then deletes the old object before
+starting the upload, verifies the new object and publishes the checksum. On
+a transfer or verification error it attempts to restore the previous installer
+and checksum and fails the run. Runner loss or an R2 outage can interrupt
+recovery. Retain the previous verified ISO locally until the new download
+passes verification. Re-run a failed publication while the source still matches
+`latest` or build a fresh installer.
+
+### Test an ISO before replacing the public download
+
+Keep the default inputs for automatic publication. To test first, build on
+main with publication disabled, download the artifact and check the ISO.
+
+```sh
+gh workflow run build-disk.yml --ref main -f publish=false
+# Set RUN_ID to the completed ISO build's numeric run ID.
+gh run download "$RUN_ID" -n astral-amd64 -D installer
+(cd installer && sha256sum --check astral-amd64.iso-CHECKSUM)
+```
+
+Install that ISO in a disposable VM. After validation, publish those exact
+bytes within the artifact retention period. The source run must be a successful
+dispatch of the same ISO workflow at the same main commit. The installer
+must still target the signed production image.
+
+```sh
+digest=$(sha256sum installer/astral-amd64.iso | cut -d' ' -f1)
+gh workflow run build-disk.yml --ref main -f publish=true \
+  -f validated-run="$RUN_ID" -f validated-sha256="$digest"
+```
 
 ## Validation and rollback
 

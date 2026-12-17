@@ -1,0 +1,25 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+# Flatpak can return success with "Nothing to do" if it could not resolve
+# refs while offline. Do not mark the first installation complete in that case.
+installed=$(flatpak list --system --app --columns=application)
+# Flatpak remembers previously preinstalled apps even after a user removes
+# one. A retry must respect that choice and must never force a reinstall.
+tracked=$(sed -n 's/^xa\.preinstalled=//p' /var/lib/flatpak/repo/config)
+expected=$(sed -n 's/^\[Flatpak Preinstall \([^]]*\)\]$/\1/p' /usr/share/flatpak/preinstall.d/astral.preinstall)
+[[ -n "$expected" ]] || { echo "Astral Flatpak defaults are missing" >&2; exit 1; }
+missing=0
+shopt -s nullglob
+overrides=(/etc/flatpak/preinstall.d/*.preinstall)
+while IFS= read -r app; do
+    # Local policy (including Install=false) wins for the apps it names.
+    if (( ${#overrides[@]} )) && grep -Fxq "[Flatpak Preinstall $app]" "${overrides[@]}"; then
+        continue
+    fi
+    if ! grep -Fxq "$app" <<< "$installed" && [[ ";${tracked}" != *";app/$app/"* ]]; then
+        echo "Waiting for Flatpak preinstallation of $app" >&2
+        missing=1
+    fi
+done <<< "$expected"
+exit "$missing"

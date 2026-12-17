@@ -12,19 +12,29 @@ check_update() {
     local scope="$1" timer="$2" label="$3"
     local -a ctl=(systemctl)
     [[ "$scope" == user ]] && ctl+=(--user)
-    local enabled active result condition next
+    local enabled active result condition tested next
     enabled="$("${ctl[@]}" is-enabled "$timer.timer" 2>/dev/null || true)"
     active="$("${ctl[@]}" show "$timer.service" -p ActiveState --value)"
     result="$("${ctl[@]}" show "$timer.service" -p Result --value)"
     condition="$("${ctl[@]}" show "$timer.service" -p ConditionResult --value)"
+    tested="$("${ctl[@]}" show "$timer.service" -p ConditionTimestamp --value)"
     next="$("${ctl[@]}" show "$timer.timer" -p NextElapseUSecRealtime --value)"
 
+    # A fresh unit reports Result=success and ConditionResult=no before
+    # systemd has ever checked the condition. Neither describes a run.
+    if [[ "$active" == inactive && "$condition" == no ]]; then
+        if [[ -z "$tested" ]]; then
+            result="not yet run"
+        else
+            result="skipped"
+        fi
+    fi
     printf '%s: timer %s; service %s (%s)' "$label" "${enabled:-unavailable}" "${active:-unavailable}" "${result:-not yet run}"
     [[ -n "$next" ]] && printf '; next %s' "$next"
     printf '\n'
     if [[ "$active" == failed || ( "$active" == activating && "$result" != success && -n "$result" ) ]]; then
         failures+=("$label: ${result:-failed}")
-    elif [[ "$enabled" == enabled && "$condition" == no ]]; then
+    elif [[ "$enabled" == enabled && "$result" == skipped ]]; then
         printf '  Last run skipped: installation is not available yet.\n'
     fi
 }

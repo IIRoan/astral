@@ -3,8 +3,9 @@
 ## Focus · Inbox
 
 The [Focus layout](../focus.toml) uses a 36-pixel bar with Slim and Meters.
-Inbox uses Solace’s Inter Variable for the entire bar. Astral loads the
-[bundled font](fonts/LICENSE.txt) into Noctalia when the Focus widget starts.
+Inbox uses Solace’s Inter Variable for the entire bar. The image installs
+the [font](fonts/LICENSE.txt) through fontconfig. Standalone plugin copies
+load it directly in Noctalia.
 The clock and window title use semibold text.
 Each display shows its own active window and numbered Niri workspaces.
 A small filled square marks the active workspace.
@@ -32,7 +33,10 @@ for CPU and memory, or 0–100 °C for temperature. The readings
 and meter segments gradually turn red between the activity
 and critical thresholds in `[system.monitor]`. Memory uses the percentage
 of installed RAM for color and shows the amount used in GiB. Plugin
-labels inherit the bar’s font family, size and weight.
+labels inherit the bar’s font family, size and weight. Below 1360 logical
+pixels, the bar keeps the numbers and drops the meter segments. The center
+narrows to keep workspace buttons clear of the readings. Temperature and
+brightness appear only when the corresponding hardware is available.
 
 Noctalia’s tray shows registered apps inline, including passive ones. Focus
 hides the Fcitx keyboard indicator. The battery icon and percentage

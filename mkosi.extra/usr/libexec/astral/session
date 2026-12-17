@@ -15,10 +15,16 @@ if systemctl --user is-active --quiet graphical-session.target niri.service astr
 fi
 
 export XDG_CURRENT_DESKTOP=niri XDG_SESSION_DESKTOP=astral XDG_SESSION_TYPE=wayland
+# User settings still take precedence over these read-only search paths.
+# Include activated applications such as foot-server and the settings portal.
+data_dirs=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+config_dirs=${XDG_CONFIG_DIRS:-/etc/xdg}
+export XDG_DATA_DIRS="/usr/share/astral/noctalia/share:$data_dirs"
+export XDG_CONFIG_DIRS="/usr/share/astral/noctalia/xdg:$config_dirs"
 # Keep compositor sockets, shell overrides and unrelated login variables
 # out of the shared user manager. An empty GTK_IM_MODULE is intentional.
 keys=(XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE)
-for key in XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_DIRS \
+for key in XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_DIRS XDG_CONFIG_DIRS \
     XDG_SEAT XDG_VTNR XDG_SESSION_ID PATH EDITOR VISUAL LANG LANGUAGE "${!LC_@}" \
     IMSETTINGS_MODULE GLFW_IM_MODULE SDL_IM_MODULE QT_IM_MODULE INPUT_METHOD \
     XMODIFIERS GTK_IM_MODULE DOCKER_HOST FREETYPE_PROPERTIES; do
@@ -26,17 +32,22 @@ for key in XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_
         keys+=("$key")
     fi
 done
-systemctl --user import-environment "${keys[@]}"
-if command -v dbus-update-activation-environment >/dev/null; then
-    dbus-update-activation-environment "${keys[@]}" ||
-        echo "Astral could not update the D-Bus activation environment" >&2
-fi
+publish_environment() {
+    systemctl --user import-environment "$@"
+    if command -v dbus-update-activation-environment >/dev/null; then
+        dbus-update-activation-environment "$@" ||
+            echo "Astral could not update the D-Bus activation environment" >&2
+    fi
+}
 
 finish() {
     systemctl --user start --job-mode=replace-irreversibly niri-shutdown.target || true
+    export XDG_DATA_DIRS="$data_dirs" XDG_CONFIG_DIRS="$config_dirs"
+    publish_environment XDG_DATA_DIRS XDG_CONFIG_DIRS
     systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP NIRI_SOCKET
 }
 trap finish EXIT
+publish_environment "${keys[@]}"
 if ! systemctl --user --wait start astral-niri.service; then
     # There is no desktop to receive a notification on profile failure.
     # Reuse the packaged compositor as the logged-in user for one message.
