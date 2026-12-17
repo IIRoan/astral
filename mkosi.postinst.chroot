@@ -99,6 +99,8 @@ fc-cache --force --really-force --system-only --verbose # recreate font-cache to
 # These files NEED to be on the image.
 grep -F -e "Comment=Central repository of Flatpak applications" /usr/share/flatpak/remotes.d/flathub.flatpakrepo
 stat /usr/share/flatpak/remotes.d/flathub.flatpakrepo
+test -x /usr/libexec/astral/check-flatpak-preinstall
+test -s /usr/share/flatpak/preinstall.d/astral.preinstall
 stat /usr/bin/luks*tpm*
 stat /usr/share/astral/just/00-start.just
 stat /usr/share/zirconium/zdots/system/niri/zirconium.kdl

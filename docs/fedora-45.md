@@ -29,6 +29,26 @@ installation should already use SQLite, cgroups v2 and pasta. Follow
 if it still uses a removed component; do not reset container storage to work
 around a migration error.
 
+## Checking first-boot updates
+
+Run `ajust status` to see the next system image and Flatpak checks. A
+timer can be enabled and waiting for its first scheduled run. A skipped
+run means systemd actually evaluated a condition and it did not match.
+For example, the per-user Flatpak timer skips accounts without a user
+installation. Use `ajust check-update` to query the signed image without
+staging an upgrade.
+
+On a new installation, check `flatpak list --system --app` for Text Editor,
+Bazaar and Virtual Machine Manager. If the machine was offline at first
+boot, check `journalctl -b -u flatpak-preinstall.service` after reconnecting.
+Setup retries incomplete installs every five minutes. It respects Flatpak's
+record of previously managed apps and local preinstall policies.
+
+If an older image already marked setup complete with no applications, the
+marker is preserved. To restore a missing app, select its ID from
+`/usr/share/flatpak/preinstall.d/astral.preinstall` and install just that
+app with `flatpak install --system flathub APP_ID`.
+
 ## Login and VPN configuration
 
 Greetd's vendor PAM stack now lives at `/usr/lib/pam.d/greetd`. Astral enables
