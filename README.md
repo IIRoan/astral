@@ -20,6 +20,13 @@ top of Zirconium's container-focused image foundation.
 
 ## Install
 
+**[Download the Astral ISO (AMD64)](https://s3.roan.dev/install-latest.iso)** ·
+[SHA-256 checksum](https://s3.roan.dev/install-latest.iso.sha256) ·
+[Latest release](https://github.com/IIRoan/astral/releases/latest)
+
+For a fresh installation on an Intel or AMD PC, boot from the ISO and choose
+**Install Astral** to open the graphical Anaconda installer.
+
 The standard image ships **Astral** and **Niri**. An OS image switch changes
 which desktops are installed. GNOME and KDE Plasma are available at login
 only when installed in the target system. Their settings alone cannot provide
