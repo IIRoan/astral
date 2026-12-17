@@ -95,6 +95,28 @@ class InitialSetupTests(unittest.TestCase):
         self.assertFalse(settings["shell"]["setup_wizard_enabled"])
         self.assertTrue(settings["wallpaper"]["default"]["path"].endswith("/wallpaper-ruins.jpg"))
 
+    def test_shell_defaults_follow_image_updates_without_replacing_saved_choices(self):
+        self.run_init()
+        profile = self.profile / "noctalia/config.toml"
+        settings = tomllib.loads(profile.read_text())
+        shell = settings["shell"]
+        self.assertEqual(shell["launcher"]["layout"], "simple")
+        self.assertFalse(shell["launcher"]["categories"])
+        self.assertTrue(shell["niri_overview_type_to_launch_enabled"])
+        self.assertFalse(shell["panel"]["borders"])
+        self.assertFalse(shell["panel"]["shadow"])
+        self.assertNotIn("pinned", shell["launcher"])
+        self.assertNotIn("location", settings)
+
+        saved = self.home / ".local/state/astral/desktop/noctalia/settings.toml"
+        override = '[shell.launcher]\nlayout = "full"\n'
+        saved.write_text(override)
+        source = self.share / "noctalia/solace.toml"
+        source.write_text(source.read_text().replace("width = 760", "width = 700"))
+        self.run_init()
+        self.assertEqual(tomllib.loads(profile.read_text())["shell"]["launcher"]["width"], 700)
+        self.assertEqual(saved.read_text(), override)
+
     def test_switching_preserves_all_existing_files_with_or_without_old_stamp(self):
         files = [".config/niri/config.kdl", ".config/niri/local.kdl", ".config/noctalia/config.toml",
                  ".config/noctalia/palettes/Solace.json", ".config/gtk-3.0/settings.ini",
