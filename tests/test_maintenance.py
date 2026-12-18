@@ -1,5 +1,6 @@
 """Behavioral checks for update failures, reminders and ComposeFS remounts."""
 
+import configparser
 import json
 import os
 from pathlib import Path
@@ -103,6 +104,13 @@ print(os.environ['BTRFS'])
                 "ActiveState": state, "Result": "exit-code"
             }
         })
+
+    def test_logrotate_gets_a_state_directory_on_fresh_installs(self):
+        unit = configparser.ConfigParser(interpolation=None)
+        unit.optionxform = str
+        directory = ROOT / "mkosi.extra/usr/lib/systemd/system/logrotate.service.d"
+        unit.read(sorted(directory.glob("*.conf")))
+        self.assertIn("logrotate", unit["Service"]["StateDirectory"].split())
 
     def test_enabled_timer_does_not_hide_failed_service(self):
         self.set_failure()
