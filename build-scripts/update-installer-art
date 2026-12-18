@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Regenerate the installer pixmaps from the same verified wallpaper as Frame.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cache=${1:-"$root/cache/installer-art"}
+bash "$root/desktop/noctalia/frame/sources.sh" "$cache"
+wallpaper="$cache/wallpaper-ruins.jpg"
+pixmaps="$root/assets/iso/product/usr/share/anaconda/pixmaps"
+
+# Keep the figure in the narrow sidebar. Shade the skylight behind the white logo.
+magick "$wallpaper" -crop 608x2400+2128+0 +repage -resize '239x944!' \
+    \( -size 239x285 gradient:'#041617e6-#04161700' \) -gravity North -composite \
+    -strip "PNG24:$pixmaps/sidebar-bg.png"
+
+# Keep white header text legible even over the brightest leaves.
+magick "$wallpaper" -crop 5640x388+0+670 +repage -resize '1920x132!' \
+    -fill '#031917' -colorize 42% -strip "PNG24:$pixmaps/topbar-bg.png"

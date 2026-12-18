@@ -1,0 +1,16 @@
+@import url("fedora.css");
+
+/* Keep the figure in frame when the installer changes height. */
+.logo-sidebar {
+    background-size: cover;
+    background-position: center;
+}
+
+.logo {
+    background-size: 80% auto;
+}
+
+AnacondaSpokeWindow #nav-box {
+    background-size: cover;
+    background-position: center;
+}

@@ -20,3 +20,20 @@ Artifact Hub metadata, and published image logo use the same badge SVG.
 `/usr/share/astral/astral.txt`. The `neofetch`, `neowofetch`, and `fastfetch`
 shell aliases all call `afetch`, so they share the same terminal logo. Explicit
 fastfetch options are forwarded unchanged.
+
+## Anaconda installer
+
+The sidebar and top bar use two crops of the Ruins wallpaper shared by Frame
+and the Astral desktop. The ISO workflow packs the checked-in PNGs under
+`assets/iso/product/usr/share/anaconda/pixmaps/` into `images/product.img`.
+The installer loads `astral.css` through `95-astral-branding.conf`. It imports
+Fedora's stylesheet and scales the artwork to fit the available space.
+
+To regenerate the backgrounds with ImageMagick 7, run
+
+```bash
+build-scripts/update-installer-art
+```
+
+The script uses Frame's verified sources. You can pass an existing Frame
+cache directory as the first argument. The sidebar logo stays separate.
