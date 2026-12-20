@@ -58,15 +58,15 @@ jobs:
           luajit tests/test_astral_power_history.lua
       - name: Check update and recovery behavior
         run: python3 -m unittest discover -s tests -v
-      - name: Check greeter authorization boundaries
-        run: node --test tests/test_greeter_policy.cjs
+      - name: Check greeter authorization and publication alerts
+        run: node --test tests/test_greeter_policy.cjs tests/test_publication_alerts.cjs
       - name: Check maintenance and build shell scripts
         run: |
           shellcheck mkosi.extra/usr/bin/luks-tpm2-autounlock \
             mkosi.extra/usr/libexec/astral/{update-health,disk-health,update-user-setup,firmware-update-check,composefs-remount,sync-noctalia-greeter,prepare-tuned-ppd,secure-tpm2,check-flatpak-preinstall} \
             mkosi.profiles/brew/mkosi.extra/usr/libexec/astral/{brew-locked,install-brew-lock} \
             mkosi.extra/usr/libexec/astral/{desktop-profile,session,start-niri,start-noctalia,lid-close,noctalia-greeter-guard} \
-            build-scripts/ensure-tool build-scripts/build-display-color build-scripts/build-noctalia \
+            build-scripts/ensure-tool build-scripts/publish-artifacthub build-scripts/build-display-color build-scripts/build-noctalia \
             desktop/noctalia/frame/{sources,build}.sh mkosi.{prepare,build,postinst}.chroot \
             mkosi.profiles/{brew,jackrabbit}/mkosi.prepare.chroot \
             tests/check-flatpak-update tests/check-fedora-upgrade tests/check-xwayland-popup
@@ -98,6 +98,26 @@ jobs:
       default-tag: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate && format('candidate-{0}-{1}', github.run_id, github.run_attempt) || 'latest' }}
       publish: ${{ (github.event_name == 'workflow_dispatch' && inputs.candidate) || (github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
 
+  artifacthub:
+    name: Publish Artifact Hub metadata
+    needs: build
+    if: >-
+      success() && github.repository == 'IIRoan/astral' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      !inputs.candidate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365 # v7.0.1
+      - name: Record the verified multi-architecture image
+        env:
+          IMAGE_VERSION: ${{ needs.build.outputs.image_version }}
+          IMAGE_CREATED: ${{ needs.build.outputs.image_created }}
+          IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
+        run: build-scripts/publish-artifacthub
+
   image_checks:
     name: Image checks
     if: always()
@@ -121,25 +141,35 @@ jobs:
     if: >-
       always() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       github.event_name != 'pull_request' && github.event_name != 'merge_group' && ! inputs.candidate
-    needs: [image_checks]
+    needs: [image_checks, artifacthub]
     runs-on: ubuntu-26.04
     permissions:
       issues: write
     steps:
-      - name: Track failed automatic builds until they recover
+      - name: Track image and Artifact Hub failures separately
         uses: chainguard-actions/actions-github-script@5ae8e66bc55d3cfc641b4dd912088e3996b815c2 # v9.0.0
         env:
           BUILD_RESULT: ${{ needs.image_checks.result }}
+          METADATA_RESULT: ${{ needs.artifacthub.result }}
         with:
           script: |
             const {owner, repo} = context.repo;
-            const title = 'Automatic Astral image updates are failing';
             const issues = await github.paginate(github.rest.issues.listForRepo, {owner, repo, state: 'open'});
-            const issue = issues.find(i => i.title === title && i.user.login === 'github-actions[bot]');
-            if (process.env.BUILD_RESULT === 'success') {
-              if (issue) await github.rest.issues.update({owner, repo, issue_number: issue.number, state: 'closed'});
-              return;
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+
+            async function report(result, title, message) {
+              if (result !== 'success' && result !== 'failure') return;
+              const issue = issues.find(i => i.title === title && !i.pull_request && i.user.login === 'github-actions[bot]');
+              if (result === 'success') {
+                if (issue) await github.rest.issues.update({owner, repo, issue_number: issue.number, state: 'closed'});
+                return;
+              }
+              const body = `${message}\n\n[View the workflow run](${run})\n\nThis issue closes automatically when the job succeeds.`;
+              if (issue) await github.rest.issues.update({owner, repo, issue_number: issue.number, body});
+              else await github.rest.issues.create({owner, repo, title, body});
             }
-            const body = `The image build or its verification failed. Machines cannot receive a new image until this recovers.\n\nRun: ${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}\n\nThis issue closes automatically after a successful build.`;
-            if (issue) await github.rest.issues.update({owner, repo, issue_number: issue.number, body});
-            else await github.rest.issues.create({owner, repo, title, body});
+
+            await report(process.env.BUILD_RESULT, 'Automatic Astral image updates are failing',
+              'The image build or its verification failed. Machines cannot receive a new image until this recovers.');
+            await report(process.env.METADATA_RESULT, 'Astral Artifact Hub publication is failing',
+              'The image passed verification, but its metadata could not be published. The Artifact Hub listing may be stale.');
