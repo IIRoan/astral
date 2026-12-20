@@ -45,6 +45,12 @@ on:
         description: "The private key used to sign the image"
         required: false
     outputs:
+      image_version:
+        description: Version embedded in the published image
+        value: ${{ jobs.generate_matrix.outputs.image_version }}
+      image_created:
+        description: Creation time embedded in the published image
+        value: ${{ jobs.generate_matrix.outputs.image_created }}
       digest:
         description: Verified multi-architecture image digest
         value: ${{ jobs.manifest.outputs.digest }}

@@ -185,6 +185,10 @@ GitHub Actions publishes the image to GHCR on every push to `main` and daily, so
 Fedora security updates land without a manual commit. A manual workflow builds
 an AMD64 installer ISO.
 
+[Artifact Hub](https://artifacthub.io/packages/bootc/astral/astral) lists
+verified production images by version. See the [publishing guide](docs/artifacthub.md)
+for setup and recovery.
+
 ## Update Security
 
 Every published image is signed with Astral's Sigstore key. The installed
