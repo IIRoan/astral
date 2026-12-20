@@ -37,12 +37,12 @@ local function show(title, rows, back, action)
   }))
 end
 
--- Ignore replies from a closed or reopened panel. Only explicit user actions
--- can request authentication. Polling and opening the menu stay unprivileged.
+-- Polkit can take focus and dismiss the dropdown. Resume the completed
+-- request once on reopen, without running the privileged command twice.
+local resume
 local function run(args, authorize, done)
   local token = generation
-  local function finish(result)
-    if token ~= generation then return end
+  local function deliver(result)
     if not result or result.exitCode ~= 0 then
       local reason = result and result.stderr or ""
       if authorize and reason:find("Access denied", 1, true) then
@@ -56,6 +56,17 @@ local function run(args, authorize, done)
       return
     end
     done(result.stdout, result.stderr)
+  end
+  local function finish(result)
+    if token == generation then
+      deliver(result)
+    elseif args[1] == "pkexec" and generation == token + 1 and not (result and result.exitCode == 126) then
+      resume = function() deliver(result) end
+      if not noctalia.runAsync({ "noctalia", "msg", "panel-open", "iiroan/astral:tailscale" }) then
+        resume = nil
+        noctalia.notifyError("Tailscale", "Could not reopen the panel.")
+      end
+    end
   end
   if not noctalia.runAsync(args, finish) then finish(nil) end
 end
@@ -155,7 +166,7 @@ settings = function()
   show("Preferences", rows, home)
 end
 
-accounts = function()
+local function profiles()
   show("Accounts", { label("Loading profiles…") })
   run({ "tailscale", "switch", "--list", "--json" }, true, function(output)
     local rows = {}
@@ -165,12 +176,23 @@ accounts = function()
         if not profile.selected then change({ "tailscale", "switch", profile.id }) end
       end, profile.selected))
     end
-    table.insert(rows, button("Add account…", function() terminal("login") end))
-    table.insert(rows, button("Log out", function()
-      confirm("Expire this device’s login?", function() change({ "tailscale", "logout" }) end, accounts)
-    end))
-    show("Accounts", rows, home)
+    if #rows == 0 then rows[1] = label("No saved accounts") end
+    show("Switch account", rows, accounts)
   end)
+end
+
+accounts = function()
+  local userID = (status.Self or {}).UserID
+  local user = (status.User or {})[tostring(userID)] or {}
+  local rows = {
+    label(user.LoginName or (status.CurrentTailnet or {}).Name or "No active account"),
+    button("Switch account…", profiles, false, "arrows-exchange"),
+    button("Add account…", function() terminal("login") end),
+    button("Log out", function()
+      confirm("Expire this device’s login?", function() change({ "tailscale", "logout" }) end, accounts)
+    end),
+  }
+  show("Accounts", rows, home)
 end
 
 local tools
@@ -272,6 +294,12 @@ end
 
 function onOpen()
   generation = generation + 1
+  if resume then
+    local deliver = resume
+    resume = nil
+    deliver()
+    return
+  end
   show("Tailscale", { label("Loading…") })
   load(home)
 end

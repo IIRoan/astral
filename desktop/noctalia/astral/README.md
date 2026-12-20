@@ -30,7 +30,7 @@ The [Solace theme](../solace) supplies the bar, panel and meter colors.
 
 The dots dim when disconnected and use the accent color for an active exit
 node or the error color for an offline one. Click an IP or DNS name to copy it.
-Devices includes ping, SSH and Taildrop. Accounts supports profile switching.
+Devices includes ping, SSH and Taildrop. Accounts shows the current login without authentication. Choose Switch account to list saved profiles.
 Preferences reads the installed client's settings. Tools includes diagnostics,
 file receipt, the admin console and a command list from the installed CLI.
 Text settings, file paths and advanced commands open in Foot for input.
