@@ -8,7 +8,7 @@ local function logo(connected, active)
     local dots = {}
     for x = 1, 3 do
       local solid = y == 2 or (y == 3 and x == 2)
-      dots[x] = ui.box({ width = 5, height = 5, radius = 2.5, fill = color,
+      dots[x] = ui.box({ width = 3, height = 3, radius = 1.5, fill = color,
         opacity = solid and (connected and 1 or 0.45) or 0.2 })
     end
     rows[y] = ui.row({ gap = 2 }, dots)
