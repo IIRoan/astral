@@ -23,6 +23,8 @@ test -x /usr/bin/noctalia-greeter-compositor
 foot --check-config --config=/usr/share/astral/recovery.ini
 test -x /usr/libexec/astral/start-niri
 test -x /usr/libexec/astral/start-noctalia
+test -x /usr/libexec/astral/lid-close
+test -r /usr/lib/systemd/user/astral-lid.service
 
 # The RPM cache predates Astral's extra icons. Refresh it before /usr becomes read-only.
 gtk-update-icon-cache -f /usr/share/icons/hicolor

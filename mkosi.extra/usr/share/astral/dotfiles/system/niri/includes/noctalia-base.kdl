@@ -11,8 +11,11 @@ layer-rule {
     place-within-backdrop true
 }
 
+spawn-at-startup "systemctl" "--user" "start" "astral-lid.service"
+
 switch-events {
-    lid-close { spawn "noctalia" "msg" "session" "lock"; }
+    lid-close { spawn "/usr/libexec/astral/lid-close"; }
+    lid-open { spawn "niri" "msg" "action" "power-on-monitors"; }
 }
 
 spawn-at-startup "/usr/libexec/astral/start-noctalia"

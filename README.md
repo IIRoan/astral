@@ -53,6 +53,18 @@ It enables the [Focus bar](desktop/noctalia/astral), numbered workspaces,
 performance meters, [Solace](desktop/noctalia/solace), Ruins wallpaper and
 Frame lock screen. CPU watts appear on supported Intel systems.
 
+### Laptop lid
+
+In Astral and the default Niri session, closing the lid locks your session
+and turns off the built-in display. Apps keep running on battery and AC
+power. External monitors stay available. Opening the lid wakes the display
+and leaves the session locked.
+
+Choose **Suspend** before putting the laptop in a bag. To restore the
+system lid policy for your account, run `systemctl --user mask --now
+astral-lid.service`. To switch back, run `systemctl --user unmask
+astral-lid.service` and log in again.
+
 ### Shortcuts
 
 | Shortcut | Action |
