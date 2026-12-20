@@ -42,6 +42,10 @@ left = "panel-toggle control-center system"
 right = "panel-toggle iiroan/astral:power"
 
 [[widget]]
+id = "exit-node"
+entry = "exit_node.luau"
+
+[[widget]]
 id = "travel"
 entry = "travel.luau"
 hover_highlight = false
