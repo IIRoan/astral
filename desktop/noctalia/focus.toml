@@ -22,7 +22,7 @@ capsule_radius = 4
 start = ["focus-clock", "focus-date", "focus-stats"]
 center = ["focus"]
 end = [
-    "tray", "network", "bluetooth", "focus-rule-a",
+    "tray", "network", "focus-exit-node", "bluetooth", "focus-rule-a",
     "volume", "brightness", "focus-travel", "focus-charge", "power_profile", "focus-rule-b",
     "control-center", "session"
 ]
@@ -80,6 +80,9 @@ middle = "volume-mute"
 type = "brightness"
 show_label = true
 show_when_unavailable = false
+
+[widget.focus-exit-node]
+type = "iiroan/astral:exit-node"
 
 [widget.focus-travel]
 type = "iiroan/astral:travel"

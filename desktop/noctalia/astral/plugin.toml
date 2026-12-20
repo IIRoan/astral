@@ -42,6 +42,13 @@ left = "panel-toggle control-center system"
 right = "panel-toggle iiroan/astral:power"
 
 [[widget]]
+id = "exit-node"
+entry = "exit_node.luau"
+
+[widget.actions]
+left = "panel-toggle iiroan/astral:tailscale"
+
+[[widget]]
 id = "travel"
 entry = "travel.luau"
 hover_highlight = false
@@ -76,3 +83,11 @@ width = 432
 placement = "attached"
 height = "content"
 max_height = 320
+
+[[panel]]
+id = "tailscale"
+entry = "tailscale.luau"
+width = 432
+placement = "attached"
+height = "content"
+max_height = 590
