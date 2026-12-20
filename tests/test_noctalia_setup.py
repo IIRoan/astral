@@ -95,6 +95,49 @@ class InitialSetupTests(unittest.TestCase):
         self.assertFalse(settings["shell"]["setup_wizard_enabled"])
         self.assertTrue(settings["wallpaper"]["default"]["path"].endswith("/wallpaper-ruins.jpg"))
 
+    def test_clean_sessions_delegate_only_the_lid_switch(self):
+        self.run_init()
+        for entry in (self.profile / "niri/config.kdl", USR / "share/factory/etc/niri/config.kdl"):
+            self.assertIn('include "/usr/share/astral/dotfiles/system/niri/astral.kdl"', entry.read_text())
+        niri = USR / "share/astral/dotfiles/system/niri"
+        self.assertIn('include "includes/noctalia-base.kdl"', (niri / "astral.kdl").read_text())
+        config = (niri / "includes/noctalia-base.kdl").read_text()
+        self.assertIn('spawn-at-startup "systemctl" "--user" "start" "astral-lid.service"', config)
+        self.assertIn('lid-close { spawn "/usr/libexec/astral/lid-close"; }', config)
+        self.assertIn('lid-open { spawn "niri" "msg" "action" "power-on-monitors"; }', config)
+        service = (USR / "lib/systemd/user/astral-lid.service").read_text()
+        self.assertIn("PartOf=graphical-session.target", service)
+        self.assertIn("--what=handle-lid-switch ", service)
+
+    def test_lid_close_locks_and_only_blanks_an_undocked_closed_laptop(self):
+        script(self.home / "noctalia", 'echo "$*"')
+        script(self.home / "sleep", "exit 0")
+        script(self.home / "busctl", 'echo "$LID"')
+        script(self.home / "niri", """
+if [ "$*" = "msg -j outputs" ]; then
+    echo "$OUTPUTS"
+else
+    echo "$*"
+fi
+""")
+        for lid, modes, blank in [
+            ("b true", {"eDP-2": 0}, True),
+            ("b true", {"LVDS-1": 1, "HDMI-A-1": None}, True),
+            ("b false", {"eDP-1": 0}, False),
+            ("b true", {"eDP-1": 0, "DP-1": 0}, False),
+            ("b true", {"eDP-1": None, "DP-1": 0}, False),
+            ("b true", {}, False),
+            ("", {"eDP-1": 0}, False),
+        ]:
+            with self.subTest(lid=lid, modes=modes):
+                outputs = {k: {"name": k, "current_mode": v} for k, v in modes.items()}
+                env = dict(self.env, LID=lid, OUTPUTS=json.dumps(outputs))
+                calls = subprocess.check_output([HELPERS / "lid-close"], env=env, text=True)
+                expected = ["msg session lock"]
+                if blank:
+                    expected.append("msg action power-off-monitors")
+                self.assertEqual(calls.splitlines(), expected)
+
     def test_shell_defaults_follow_image_updates_without_replacing_saved_choices(self):
         self.run_init()
         profile = self.profile / "noctalia/config.toml"

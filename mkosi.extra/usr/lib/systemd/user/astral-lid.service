@@ -1,0 +1,8 @@
+[Unit]
+Description=Let Niri handle laptop lid events
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/systemd-inhibit --no-ask-password --what=handle-lid-switch --who=Astral --why="Lock and power down the panel without suspending" /usr/bin/sleep infinity
+Restart=on-failure

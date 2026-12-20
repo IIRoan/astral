@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Keep the lock independent of the display checks below.
+noctalia msg session lock
+
+# Allow the lock screen to appear and logind to process the switch event.
+sleep 0.5
+# Niri handles the panel when docked. Its DPMS action affects every output.
+niri msg -j outputs | jq -e '
+    [.[] | select(.current_mode != null) | .name]
+    | length > 0 and all(test("^(eDP|LVDS|DSI)-"))
+' >/dev/null || exit 0
+
+# A quick reopen may already have turned the panel back on.
+[[ $(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager LidClosed) == "b true" ]] || exit 0
+exec niri msg action power-off-monitors
