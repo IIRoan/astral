@@ -20,7 +20,7 @@ The [Solace theme](../solace) supplies the bar, panel and meter colors.
 | App icon or name | Show the workspace's windows, launcher actions and column controls |
 | Window title or magnifier | Open the native launcher. Scroll to cycle windows in column order |
 | Tray icons | Use each running app’s own actions and menu |
-| Globe or exchange arrows beside Network | Hover for your Tailscale IP and exit node status. Click to switch between direct internet and the exit node without disconnecting Tailscale. |
+| Tailscale dots beside Network | Hover for your IP and exit node. Click to open Tailscale and choose direct internet or an exit node. |
 | Volume | Scroll to adjust. Right-click or middle-click to mute |
 | Brightness | Scroll to adjust on displays that Noctalia can control |
 | Plane beside the battery | Hover for the last verified Travel Mode status. Open Travel Mode in the launcher to check the disk |
@@ -28,7 +28,14 @@ The [Solace theme](../solace) supplies the bar, panel and meter colors.
 | Power profile beside the battery | Click to cycle forward, right-click to go back, or scroll. Middle-click to return to Balanced |
 | Sliders | Click for Control Center or right-click for full settings |
 
-The globe appears while Tailscale is running. With multiple exit nodes, select one in Tailscale first. The widget remembers the active node for this session. A warning triangle means the selected node is offline. If Tailscale denies access, the desktop prompts for administrator authentication.
+The dots dim when disconnected and use the accent color for an active exit
+node or the error color for an offline one. Click an IP or DNS name to copy it.
+Devices includes ping, SSH and Taildrop. Accounts supports profile switching.
+Preferences reads the installed client's settings. Tools includes diagnostics,
+file receipt, the admin console and a command list from the installed CLI.
+Text settings, file paths and advanced commands open in Foot for input.
+Tailscale may ask for administrator authentication when changing settings or
+listing profiles. Reopen the panel to refresh after external changes.
 
 Focus listens to Niri's event stream. It reads Noctalia's cached system
 metrics every two seconds. Each meter has ten segments spanning 0–100%

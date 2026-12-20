@@ -1,4 +1,4 @@
-local command, callback, icon, tip, visible, failure
+local command, callback, icon, tip, buttons
 noctalia = {
   setUpdateInterval = function(ms) assert(ms == 5000) end,
   json = { decode = function(value) return value end },
@@ -7,58 +7,96 @@ noctalia = {
     command, callback = table.concat(args, " "), cb
     return true
   end,
-  notifyError = function() failure = true end,
+  pluginDir = function() return "/plugin" end,
 }
-ui = { glyph = function(props) return props end }
+local function element(props, children)
+  props.children = children
+  return props
+end
+ui = { box = element, row = element, column = element, label = element,
+  button = element, scroll = element, separator = element }
 barWidget = {
-  render = function(props) icon = props.name end,
+  render = function(props) icon = props.children[2].children[1] end,
   setTooltip = function(value) tip = value end,
-  setVisible = function(value) visible = value end,
+  setVisible = function(value) assert(value) end,
 }
-dofile("desktop/noctalia/astral/exit_node.luau")
+panel = {
+  render = function(root)
+    buttons = {}
+    local function collect(item)
+      if item.text and item.onClick then buttons[item.text] = item end
+      for _, child in ipairs(item.children or {}) do collect(child) end
+    end
+    collect(root)
+  end,
+  close = function() onClose() end,
+}
 
-local function reply(expected, stdout, err)
-  assert(command == expected, command)
+local function reply(expected, stdout, err, code)
+  assert(command == expected, tostring(command))
   local cb = callback
   command, callback = nil, nil
-  cb({ exitCode = err and 1 or 0, stdout = stdout, stderr = err })
+  cb({ exitCode = code or 0, stdout = stdout, stderr = err })
 end
 
+local function click(name) assert(buttons[name], name).onClick() end
 local peer = { ID = "a", ExitNodeOption = true, Online = true, HostName = "home", TailscaleIPs = {"100.64.0.2"} }
 local status = { BackendState = "Running", TailscaleIPs = {"100.64.0.1"}, Peer = { a = peer } }
 local read = "tailscale status --json"
-update()
-reply(read, status)
-assert(visible and icon == "world" and tip:find("home") and tip:find("100.64.0.1", 1, true))
-onClick()
-onClick()
-update()
-reply("tailscale set --exit-node=100.64.0.2")
-status.ExitNodeStatus = { ID = "a", Online = true }
-reply(read, status)
-assert(icon == "arrows-exchange" and tip:find("Online"))
-status.ExitNodeStatus.Online = false
-onResume()
-reply(read, status)
-assert(icon == "alert-triangle" and tip:find("Offline"))
-onClick()
-reply("tailscale set --exit-node=", nil, "Access denied")
-reply("pkexec /usr/bin/tailscale set --exit-node=")
-status.ExitNodeStatus = nil
-status.Peer.b = { ID = "b", ExitNodeOption = true, Online = true }
-reply(read, status)
-onClick()
-reply("tailscale set --exit-node=100.64.0.2", nil, "failed")
-assert(failure)
-peer.Online = false
-reply(read, status)
-onClick()
-assert(not callback)
+local function loaded()
+  reply(read, status)
+  reply("tailscale get --json", { ["accept-dns"] = true, ["exit-node-allow-lan-access"] = false, hostname = "" })
+end
+
 dofile("desktop/noctalia/astral/exit_node.luau")
 update()
 reply(read, status)
-onClick()
-assert(not callback and tip:find("Select"))
+assert(icon.fill == "on_surface" and tip:find("100.64.0.1", 1, true))
+dofile("desktop/noctalia/astral/tailscale.luau")
+onOpen()
+loaded()
+assert(buttons["Direct internet"].selected)
+click("home")
+reply("tailscale set --exit-node=100.64.0.2", "", "Access denied", 1)
+reply("pkexec /usr/bin/tailscale set --exit-node=100.64.0.2")
+status.ExitNodeStatus = { ID = "a", Online = true }
+loaded()
+assert(buttons.home.selected)
 update()
-reply(read, { BackendState = "Stopped" })
-assert(not visible)
+reply(read, status)
+assert(icon.fill == "primary" and tip:find("home"))
+status.ExitNodeStatus.Online = false
+peer.Online = false
+onResume()
+reply(read, status)
+assert(icon.fill == "error" and tip:find("Offline"))
+click("Direct internet")
+reply("tailscale set --exit-node=")
+status.ExitNodeStatus = nil
+loaded()
+assert(not buttons.home)
+click("Preferences")
+click("Use Tailscale DNS · On")
+assert(not command)
+click("Apply")
+reply("tailscale set --accept-dns=false")
+loaded()
+click("Back")
+click("Accounts")
+reply("tailscale switch --list --json", {{id = "abc", account = "Work"}})
+click("Work")
+reply("tailscale switch abc")
+loaded()
+click("Tools")
+click("All Tailscale commands")
+reply("tailscale --help", "", "SUBCOMMANDS\n  ping   Ping\n  dns  DNS\nFLAGS")
+click("ping…")
+assert(command == "foot --hold python3 -IS /plugin/tailscale_tool.py cli ping")
+onOpen()
+onClose()
+reply(read, status)
+assert(not command)
+status.BackendState = "Stopped"
+onOpen()
+loaded()
+assert(buttons.Connect and not buttons.home)
