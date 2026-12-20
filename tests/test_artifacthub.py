@@ -26,7 +26,7 @@ class ArtifactHubTests(unittest.TestCase):
         self.git("init", "-b", "main")
         self.git("init", "--bare", self.remote)
         self.git("remote", "add", "origin", self.remote)
-        for file in ("artifacthub-repo.yml", "artifacthub-pkg.yml", "README.md", LOGO):
+        for file in ("artifacthub-repo.yml", "build-scripts/artifacthub-pkg.yml.in", "README.md", LOGO):
             (self.source / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / file, self.source / file)
         self.git("add", ".")
@@ -51,12 +51,15 @@ class ArtifactHubTests(unittest.TestCase):
         self.publish()
         self.assertEqual(self.git("rev-list", "--count", "artifacthub", remote=True), "1")
         self.assertEqual(self.read("artifacthub-repo.yml"), (ROOT / "artifacthub-repo.yml").read_text().strip())
-        self.assertEqual(self.read("45.0.0/artifacthub-pkg.yml"), (ROOT / "artifacthub-pkg.yml").read_text().strip())
+        self.assertEqual(set(self.git("ls-tree", "--name-only", "artifacthub", remote=True).splitlines()),
+                         {"artifacthub-repo.yml", VERSION})
         metadata = self.read(f"{VERSION}/artifacthub-pkg.yml")
         self.assertIn(f"version: {VERSION}\n", metadata)
         self.assertIn(f"createdAt: {CREATED}\n", metadata)
         self.assertIn(f"image: ghcr.io/iiroan/astral@{DIGEST}\n", metadata)
-        self.assertNotIn(":latest", metadata)
+        self.assertIn("install: |", metadata)
+        self.assertIn("sudo bootc switch ghcr.io/iiroan/astral:latest", metadata)
+        self.assertNotIn(":latest", metadata.split("containersImages:")[1])
         for file in ("README.md", LOGO):
             self.assertEqual(self.read(f"{VERSION}/{file}"), (ROOT / file).read_text().strip())
 
@@ -66,6 +69,14 @@ class ArtifactHubTests(unittest.TestCase):
         self.assertEqual(self.read(f"{VERSION}/artifacthub-pkg.yml"), metadata)
         self.assertEqual(self.git("rev-list", "--count", "artifacthub", remote=True), "2")
         self.assertEqual(self.git("rev-parse", "main", remote=True), main)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_only_highest_30_versions_survive_out_of_order_publications(self):
+        for run in [99, *range(101, 131), 100]:
+            self.publish(version=f"45.{run}.1")
+        entries = self.git("ls-tree", "--name-only", "artifacthub", remote=True).splitlines()
+        self.assertEqual(set(entries), {"artifacthub-repo.yml"} | {f"45.{i}.1" for i in range(101, 131)})
+        self.assertEqual(self.git("rev-list", "--count", "artifacthub", remote=True), "31")
         self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_retry_is_idempotent_and_cannot_reassign_version(self):

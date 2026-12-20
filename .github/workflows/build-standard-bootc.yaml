@@ -58,8 +58,8 @@ jobs:
           luajit tests/test_astral_power_history.lua
       - name: Check update and recovery behavior
         run: python3 -m unittest discover -s tests -v
-      - name: Check greeter authorization boundaries
-        run: node --test tests/test_greeter_policy.cjs
+      - name: Check greeter authorization and publication alerts
+        run: node --test tests/test_greeter_policy.cjs tests/test_publication_alerts.cjs
       - name: Check maintenance and build shell scripts
         run: |
           shellcheck mkosi.extra/usr/bin/luks-tpm2-autounlock \
@@ -141,25 +141,35 @@ jobs:
     if: >-
       always() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       github.event_name != 'pull_request' && github.event_name != 'merge_group' && ! inputs.candidate
-    needs: [image_checks]
+    needs: [image_checks, artifacthub]
     runs-on: ubuntu-26.04
     permissions:
       issues: write
     steps:
-      - name: Track failed automatic builds until they recover
+      - name: Track image and Artifact Hub failures separately
         uses: chainguard-actions/actions-github-script@5ae8e66bc55d3cfc641b4dd912088e3996b815c2 # v9.0.0
         env:
           BUILD_RESULT: ${{ needs.image_checks.result }}
+          METADATA_RESULT: ${{ needs.artifacthub.result }}
         with:
           script: |
             const {owner, repo} = context.repo;
-            const title = 'Automatic Astral image updates are failing';
             const issues = await github.paginate(github.rest.issues.listForRepo, {owner, repo, state: 'open'});
-            const issue = issues.find(i => i.title === title && i.user.login === 'github-actions[bot]');
-            if (process.env.BUILD_RESULT === 'success') {
-              if (issue) await github.rest.issues.update({owner, repo, issue_number: issue.number, state: 'closed'});
-              return;
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+
+            async function report(result, title, message) {
+              if (result !== 'success' && result !== 'failure') return;
+              const issue = issues.find(i => i.title === title && !i.pull_request && i.user.login === 'github-actions[bot]');
+              if (result === 'success') {
+                if (issue) await github.rest.issues.update({owner, repo, issue_number: issue.number, state: 'closed'});
+                return;
+              }
+              const body = `${message}\n\n[View the workflow run](${run})\n\nThis issue closes automatically when the job succeeds.`;
+              if (issue) await github.rest.issues.update({owner, repo, issue_number: issue.number, body});
+              else await github.rest.issues.create({owner, repo, title, body});
             }
-            const body = `The image build or its verification failed. Machines cannot receive a new image until this recovers.\n\nRun: ${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}\n\nThis issue closes automatically after a successful build.`;
-            if (issue) await github.rest.issues.update({owner, repo, issue_number: issue.number, body});
-            else await github.rest.issues.create({owner, repo, title, body});
+
+            await report(process.env.BUILD_RESULT, 'Automatic Astral image updates are failing',
+              'The image build or its verification failed. Machines cannot receive a new image until this recovers.');
+            await report(process.env.METADATA_RESULT, 'Astral Artifact Hub publication is failing',
+              'The image passed verification, but its metadata could not be published. The Artifact Hub listing may be stale.');

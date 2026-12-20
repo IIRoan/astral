@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $IMAGE_CREATED =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]
 [[ $IMAGE_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]
 
-# Use a separate index to append files without checking out or executing any
+# Use a separate index to update files without checking out or executing any
 # content from the publication branch. A normal push rejects competing writes.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -29,23 +29,9 @@ add_file() {
     git update-index --add --cacheinfo "100644,$blob,$2"
 }
 
-add_package() {
-    add_file "$1" "$2/artifacthub-pkg.yml"
-    add_file README.md "$2/README.md"
-    add_file assets/logos/logo-astral-badge.svg "$2/assets/logos/logo-astral-badge.svg"
-}
-
-if [[ -z $remote ]]; then
-    # Retain the original rolling listing exactly as advertised on main.
-    add_package artifacthub-pkg.yml 45.0.0
-fi
-add_file artifacthub-repo.yml artifacthub-repo.yml
-
 metadata="$tmp/artifacthub-pkg.yml"
-sed "s/^version: .*/version: $IMAGE_VERSION/
-     s/^createdAt: .*/createdAt: $IMAGE_CREATED/
-     s|^    image: ghcr[.]io/iiroan/astral:latest$|    image: ghcr.io/iiroan/astral@$IMAGE_DIGEST|" \
-    artifacthub-pkg.yml > "$metadata"
+sed "s/__VERSION__/$IMAGE_VERSION/; s/__CREATED__/$IMAGE_CREATED/; s/__DIGEST__/$IMAGE_DIGEST/" \
+    build-scripts/artifacthub-pkg.yml.in > "$metadata"
 grep -Fxq "version: $IMAGE_VERSION" "$metadata"
 grep -Fxq "createdAt: $IMAGE_CREATED" "$metadata"
 grep -Fxq "    image: ghcr.io/iiroan/astral@$IMAGE_DIGEST" "$metadata"
@@ -56,9 +42,24 @@ if [[ -n $remote ]] && git cat-file -e "$parent:$IMAGE_VERSION" 2>/dev/null; the
     echo "Astral $IMAGE_VERSION is already published"
     exit 0
 fi
-add_package "$metadata" "$IMAGE_VERSION"
+add_file artifacthub-repo.yml artifacthub-repo.yml
+add_file "$metadata" "$IMAGE_VERSION/artifacthub-pkg.yml"
+add_file README.md "$IMAGE_VERSION/README.md"
+logo=assets/logos/logo-astral-badge.svg
+add_file "$logo" "$IMAGE_VERSION/$logo"
+
+# Artifact Hub rechecks each listed image signature on every indexing pass.
+# Prune only version directories in the temporary index, in numeric order.
+git ls-files | awk -F/ '$1 ~ /^[0-9]+[.][0-9]+[.][0-9]+$/ {print $1}' |
+    sort -uV | head -n -30 | xargs -r git rm -qrf --cached --
+
+tree=$(git write-tree)
+if [[ -n $remote ]] && [[ $tree == "$(git rev-parse "$parent^{tree}")" ]]; then
+    echo "Astral $IMAGE_VERSION is outside the latest 30 versions"
+    exit 0
+fi
 
 commit=$(git -c user.name='github-actions[bot]' \
     -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-    commit-tree "$(git write-tree)" "${parents[@]}" -m "Publish Astral $IMAGE_VERSION")
+    commit-tree "$tree" "${parents[@]}" -m "Publish Astral $IMAGE_VERSION")
 git push origin "$commit:$ref"
