@@ -87,7 +87,7 @@ max_height = 320
 [[panel]]
 id = "tailscale"
 entry = "tailscale.luau"
-width = 384
+width = 432
 placement = "attached"
 height = "content"
 max_height = 590

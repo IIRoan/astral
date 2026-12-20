@@ -1,30 +1,40 @@
-local width = 340
+local outer, width = 404, 380
 local status, prefs, devices
 local generation = 0
 local home, load, settings, accounts
 
 local function label(text, heading)
   return ui.label({ text = text, maxLines = 1, fontSize = heading and 16 or 13,
-    fontWeight = heading and "semibold" or "normal",
-    color = heading and "on_surface" or "on_surface_variant" })
+    fontWeight = heading and "bold" or "normal",
+    color = heading and "primary" or "on_surface_variant" })
 end
 
-local function button(text, click, selected, glyph)
+local function button(text, click, selected, glyph, size)
   return ui.button({ text = text, onClick = click, selected = selected or false, glyph = glyph,
-    variant = "ghost", width = width, height = 34, contentAlign = "start" })
+    variant = "ghost", width = size or width, height = 32, fontSize = 13, contentAlign = "start" })
 end
 
-local function show(title, rows, back)
-  local header = { label(title, true), ui.box({ flexGrow = 1, height = 1 }),
-    ui.button({ glyph = "x", width = 32, height = 32, variant = "ghost", tooltip = "Close", onClick = function() panel.close() end }) }
-  local body = { ui.row({ width = width, align = "center" }, header) }
-  if back then table.insert(body, button("Back", back, false, "chevron-left")) end
-  if #rows > 11 then
-    table.insert(body, ui.scroll({ width = width + 14, height = 398, gap = 3, padding = 0 }, rows))
-  else
-    for _, row in ipairs(rows) do table.insert(body, row) end
+local function space()
+  return ui.box({ flexGrow = 1, height = 1 })
+end
+
+local function show(title, rows, back, action)
+  local header = { label(title, true), space() }
+  if back then action = button("Back", back, false, "chevron-left", 82) end
+  if action then
+    table.insert(header, action)
+    table.insert(header, ui.box({ width = 4, height = 1 }))
   end
-  panel.render(ui.column({ gap = 4, align = "center" }, body))
+  table.insert(header, ui.button({ glyph = "x", variant = "outline", width = 32, height = 32,
+    glyphSize = 14, tooltip = "Close", onClick = function() panel.close() end }))
+  if #rows > 11 then
+    rows = { ui.scroll({ width = width, height = 398, gap = 4, padding = 0 }, rows) }
+  end
+  panel.render(ui.column({ gap = 12, width = outer }, {
+    ui.row({ width = outer, height = 32, align = "center", gap = 4 }, header),
+    ui.column({ width = outer, gap = 6, padding = 12, radius = 12,
+      fill = "surface_container", border = "outline_variant", borderWidth = 1 }, rows),
+  }))
 end
 
 -- Ignore replies from a closed or reopened panel. Only explicit user actions
@@ -199,10 +209,18 @@ home = function()
   local running = status.BackendState == "Running"
   local ip = (status.TailscaleIPs or {})[1]
   local tailnet = (status.CurrentTailnet or {}).Name
-  local rows = { label(((status.Self or {}).HostName or "This device") .. (tailnet and " · " .. tailnet or "")) }
+  local rows = {
+    ui.row({ width = width, align = "center", gap = 6 }, {
+      label((status.Self or {}).HostName or "This device", true), space(),
+      ui.box({ width = 7, height = 7, radius = 4, fill = running and "primary" or "outline" }),
+      label(running and "Connected" or status.BackendState),
+    }),
+  }
+  if tailnet then table.insert(rows, label(tailnet)) end
   if ip then table.insert(rows, copy(ip)) end
   if running then
-    table.insert(rows, label("EXIT NODE"))
+    table.insert(rows, ui.separator({ width = width, height = 10 }))
+    table.insert(rows, label("Exit node"))
     table.insert(rows, button("Direct internet", function()
       change({ "tailscale", "set", "--exit-node=" })
     end, not status.ExitNodeStatus, "world"))
@@ -212,18 +230,28 @@ home = function()
     if prefs["exit-node-allow-lan-access"] ~= nil then
       table.insert(rows, toggle("exit-node-allow-lan-access", names["exit-node-allow-lan-access"], home, true))
     end
-    table.insert(rows, ui.separator({ width = width }))
   end
-  table.insert(rows, button("Devices · " .. #devices, peers, false, "layout-grid"))
-  table.insert(rows, button("Accounts", accounts, false, "user"))
-  table.insert(rows, button("Preferences", settings, false, "settings"))
-  table.insert(rows, button("Tools", tools, false, "adjustments-horizontal"))
-  table.insert(rows, button(running and "Disconnect" or "Connect", function()
+  table.insert(rows, ui.separator({ width = width, height = 10 }))
+  local half = (width - 6) / 2
+  table.insert(rows, ui.row({ gap = 6 }, {
+    button("Devices · " .. #devices, peers, false, "layout-grid", half),
+    button("Accounts", accounts, false, "user", half),
+  }))
+  table.insert(rows, ui.row({ gap = 6 }, {
+    button("Preferences", settings, false, "settings", half),
+    button("Tools", tools, false, "adjustments-horizontal", half),
+  }))
+  local function connectionAction()
     if running then confirm("Disconnect from Tailscale?", function() change({ "tailscale", "down" }) end, home)
     elseif status.BackendState == "Stopped" then change({ "tailscale", "up" })
     else terminal("up") end
-  end))
-  show(running and "Tailscale · Connected" or "Tailscale · " .. status.BackendState, rows)
+  end
+  local action = ui.button({
+    text = running and "Disconnect" or "Connect", glyph = "power", glyphSize = 15,
+    variant = "outline", width = 132, height = 32, fontSize = 13, onClick = connectionAction,
+    tooltip = running and "Disconnect this device from Tailscale" or "Connect this device to Tailscale",
+  })
+  show("Tailscale", rows, nil, action)
 end
 
 load = function(page)
