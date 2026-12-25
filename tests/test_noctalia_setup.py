@@ -110,7 +110,7 @@ class InitialSetupTests(unittest.TestCase):
         self.assertIn("--what=handle-lid-switch ", service)
 
     def test_lid_close_locks_and_only_blanks_an_undocked_closed_laptop(self):
-        script(self.home / "noctalia", 'echo "$*"')
+        script(self.home / "noctalia", 'echo "$*" >&2')
         script(self.home / "sleep", "exit 0")
         script(self.home / "busctl", 'echo "$LID"')
         script(self.home / "niri", """
@@ -132,11 +132,28 @@ fi
             with self.subTest(lid=lid, modes=modes):
                 outputs = {k: {"name": k, "current_mode": v} for k, v in modes.items()}
                 env = dict(self.env, LID=lid, OUTPUTS=json.dumps(outputs))
-                calls = subprocess.check_output([HELPERS / "lid-close"], env=env, text=True)
+                calls = subprocess.check_output([HELPERS / "lid-close"], env=env, text=True, stderr=subprocess.STDOUT)
                 expected = ["msg session lock"]
                 if blank:
                     expected.append("msg action power-off-monitors")
                 self.assertEqual(calls.splitlines(), expected)
+
+    def test_lid_close_waits_for_a_restarting_shell(self):
+        script(self.home / "noctalia", """
+echo x >> "$HOME/tries"
+echo "$REPLY"
+[ "$(wc -l < "$HOME/tries")" -ge "$READY" ]
+""")
+        for name in ("sleep", "niri", "busctl"):
+            script(self.home / name, "exit 0")
+        for ready, reply, tries, failed in ((3, "", 3, False), (99, "", 5, True),
+                                            (99, "error: lock screen disabled", 1, False)):
+            with self.subTest(ready=ready, reply=reply):
+                (self.home / "tries").unlink(missing_ok=True)
+                result = subprocess.run([HELPERS / "lid-close"], env=dict(self.env, READY=str(ready), REPLY=reply),
+                                        capture_output=True, text=True)
+                self.assertEqual("could not lock" in result.stderr, failed)
+                self.assertEqual(len((self.home / "tries").read_text().splitlines()), tries)
 
     def test_shell_defaults_follow_image_updates_without_replacing_saved_choices(self):
         self.run_init()
@@ -221,6 +238,28 @@ fi
             [str(self.home / folder / "astral/desktop") for folder in ("prefs", "apps", "state")]
             + [env["XDG_CONFIG_HOME"]]))
         self.assertTrue((self.home / "queried").exists())
+
+    def test_shell_restarts_after_a_crash_and_locks_again(self):
+        # The third start stays up. Each start and lock request leaves a line.
+        shell = script(self.home / "shell", """
+echo start >> "$HOME/calls"
+[ "$(grep -c start "$HOME/calls")" -ge 3 ] || exit "$CODE"
+while [ "$LOCKED" = yes ] && ! grep -q lock "$HOME/calls"; do /usr/bin/sleep .01; done
+""")
+        script(self.home / "noctalia", 'echo "$*" >> "$HOME/calls"')
+        script(self.home / "loginctl", 'echo "$LOCKED"')
+        script(self.home / "niri", 'exit "$GONE"')
+        script(self.home / "sleep", "exit 0")
+        wrapper = (HELPERS / "start-noctalia").read_text().replace("/usr/bin/noctalia", str(shell))
+        for code, gone, locked, starts in (("139", "0", "no", 3), ("139", "0", "yes", 3),
+                                           ("143", "0", "no", 1), ("1", "1", "no", 1)):
+            with self.subTest(code=code, gone=gone, locked=locked):
+                (self.home / "calls").unlink(missing_ok=True)
+                subprocess.run(["bash", "-c", wrapper], timeout=10, check=True, capture_output=True,
+                               env=dict(self.env, CODE=code, GONE=gone, LOCKED=locked))
+                calls = (self.home / "calls").read_text().splitlines()
+                self.assertEqual(calls.count("start"), starts)
+                self.assertEqual("msg session lock" in calls, locked == "yes")
 
     def test_login_starts_only_the_selected_unit_and_leaves_other_sessions_alone(self):
         script(self.home / "systemctl", """
@@ -354,14 +393,15 @@ esac
             return result.returncode
 
         self.assertEqual(check(), 0)
-        self.assertNotEqual(check("1.8.0"), 0)
+        self.assertEqual(check("1.8.0"), 2)  # The build warns and ships the stock greeter.
         stock = f"{self.home}/noctalia-greeter --session Niri\n"
         self.assertEqual(launch(), f"{frame}/noctalia-greeter --session Niri\n")
         for name in ("Astral", "Plasma"):
             self.assertEqual(launch(session=name), f"{frame}/noctalia-greeter --session {name}\n")
         self.assertEqual(launch("1.8.0"), stock)
         paper.unlink()
-        self.assertNotEqual(check(), 0)
+        self.assertEqual(check(), 1)
+        self.assertEqual(check("1.8.0"), 1)
         self.assertEqual(launch(), stock)
         paper.touch()
         script(frame / "noctalia-greeter", 'if [ "$1" = sessions ]; then echo Niri; else exit 2; fi')

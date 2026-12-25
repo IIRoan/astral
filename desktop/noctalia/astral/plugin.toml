@@ -76,6 +76,10 @@ max_height = 530
 id = "power-history"
 entry = "power_service.luau"
 
+[[service]]
+id = "tailscale-status"
+entry = "tailscale_service.luau"
+
 [[panel]]
 id = "power"
 entry = "power_panel.luau"

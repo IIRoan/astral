@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import textwrap
 import unittest
 
@@ -81,6 +82,56 @@ class PublishingTests(unittest.TestCase):
         for tag in ("latest", "45", "20261105", "candidate-124-1", ""):
             with self.subTest(tag=tag):
                 self.check_script(script, {"TAGS": "candidate-123-1\n" + tag}, succeeds=False)
+
+    def test_public_tags_move_to_the_verified_digest_with_latest_last(self):
+        script = step_script("Point the public tags at the verified image")
+        digest = "sha256:" + "b" * 64
+        with tempfile.TemporaryDirectory() as tmp:
+            for path, body in {
+                "build-scripts/ensure-tool": "exit 0",
+                "cache/crane": '''
+if [ "$1" = manifest ]; then
+    echo "{\\"annotations\\": {\\"org.opencontainers.image.created\\": \\"$LIVE\\"}}"; exit
+fi
+echo "$*" >> calls; [ "$1" != digest ] || echo "$CURRENT"; [ "$3" != "$BROKEN" ]''',
+            }.items():
+                stub = Path(tmp, path)
+                stub.parent.mkdir()
+                stub.write_text("#!/bin/sh\n" + body + "\n")
+                stub.chmod(0o755)
+
+            def promote(tags, **changes):
+                Path(tmp, "calls").unlink(missing_ok=True)
+                env = {"IMAGE_REGISTRY": "registry", "IMAGE_NAME": "astral", "DEFAULT_TAG": "latest",
+                       "DIGEST": digest, "CURRENT": digest, "TAGS": "\n".join(tags), "BROKEN": "none",
+                       "IMAGE_CREATED": "2026-12-25T10:00:00Z", "LIVE": "2026-12-24T23:59:59Z"}
+                result = subprocess.run(["bash", "-c", script], cwd=tmp, env=self.env | env | changes,
+                                        capture_output=True, text=True)
+                calls = Path(tmp, "calls")
+                return result.returncode, calls.read_text().splitlines() if calls.exists() else []
+
+            code, calls = promote(["latest", "45", "latest-abc"])
+            self.assertEqual(code, 0)
+            self.assertEqual(calls, [f"tag registry/astral@{digest} {tag}" for tag in ("45", "latest-abc", "latest")]
+                             + ["digest registry/astral:latest"])
+            # A failed tag must leave computers on the previous image.
+            code, calls = promote(["latest", "45"], BROKEN="45")
+            self.assertNotEqual(code, 0)
+            self.assertFalse(any(call.endswith(" latest") for call in calls))
+            self.assertNotEqual(promote(["latest"], CURRENT="sha256:other")[0], 0)
+            self.assertEqual(promote(["latest"], DIGEST=""), (1, []))
+            # Re-running an old release keeps the newer image. The same one may finish.
+            self.assertEqual(promote(["latest", "45"], LIVE="2026-12-25T10:00:01Z"), (1, []))
+            self.assertEqual(promote(["latest"], LIVE="2026-12-25T10:00:00Z")[0], 0)
+
+    def test_nothing_public_moves_before_verification(self):
+        workflow = WORKFLOW.read_text()
+        promote = workflow.split("\n  promote:\n", 1)[1]
+        self.assertIn("      - verify\n", promote.split("    steps:\n", 1)[0])
+        pushes = [line for line in workflow.splitlines() if "podman manifest push" in line]
+        self.assertEqual(len(pushes), 1)
+        self.assertIn('"${TARGET_MANIFEST}:${DEFAULT_TAG}-${GITHUB_SHA}"', pushes[0])
+        self.assertEqual(workflow.count("cache/crane tag "), 1)
 
 
 if __name__ == "__main__":

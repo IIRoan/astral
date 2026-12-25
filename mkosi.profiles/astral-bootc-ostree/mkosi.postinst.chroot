@@ -4,3 +4,8 @@ set -xeuo pipefail
 
 stat /usr/share/pki/containers/astral.pub
 grep -F -e "ghcr.io/iiroan" /usr/share/containers/policy.json
+# A policy entry with a missing key rejects every image from that registry.
+jq -r '.transports[][][] | .keyPath?, .keyPaths[]?, .rekorPublicKeyPath? | values' \
+    /usr/share/containers/policy.json | while read -r key; do
+    test -s "$key"
+done

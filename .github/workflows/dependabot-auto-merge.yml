@@ -1,7 +1,7 @@
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
 
@@ -21,9 +21,10 @@ jobs:
         id: metadata
         uses: chainguard-actions/dependabot-fetch-metadata@ff7e85761bbfd226ef5a67877821aec596d94492 # v3.1.0
 
+      # Merging with this token does not start a build. The nightly one picks it up.
       - name: Merge routine Action updates after required image checks
         if: >-
-          steps.metadata.outputs.package-ecosystem == 'github-actions' &&
+          steps.metadata.outputs.package-ecosystem == 'github_actions' &&
           steps.metadata.outputs.maintainer-changes == 'false' &&
           contains(fromJSON('["version-update:semver-patch", "version-update:semver-minor"]'), steps.metadata.outputs.update-type)
         env:

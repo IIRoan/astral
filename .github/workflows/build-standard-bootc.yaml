@@ -51,11 +51,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends build-essential pkg-config libwayland-dev libwayland-bin luajit
       - name: Check Focus bar widgets
         run: |
-          luajit tests/test_astral_charge.lua
-          luajit tests/test_astral_travel.lua
-          luajit tests/test_astral_exit_node.lua
-          luajit tests/test_astral_metrics.lua
-          luajit tests/test_astral_power_history.lua
+          for test in tests/test_astral_*.lua; do luajit "$test"; done
+          SRCDIR="$PWD" build-scripts/ensure-tool luau
       - name: Check update and recovery behavior
         run: python3 -m unittest discover -s tests -v
       - name: Check greeter authorization and publication alerts
@@ -67,7 +64,8 @@ jobs:
             mkosi.profiles/brew/mkosi.extra/usr/libexec/astral/{brew-locked,install-brew-lock} \
             mkosi.extra/usr/libexec/astral/{desktop-profile,session,start-niri,start-noctalia,lid-close,noctalia-greeter-guard} \
             build-scripts/ensure-tool build-scripts/publish-artifacthub build-scripts/build-display-color build-scripts/build-noctalia \
-            desktop/noctalia/frame/{sources,build}.sh mkosi.{prepare,build,postinst}.chroot \
+            desktop/noctalia/frame/sources.sh mkosi.{prepare,build,postinst}.chroot \
+            mkosi.profiles/bootc-ostree/mkosi.extra/usr/bin/rechunker-group-fix \
             mkosi.profiles/{brew,jackrabbit}/mkosi.prepare.chroot \
             tests/check-flatpak-update tests/check-fedora-upgrade tests/check-xwayland-popup
 
@@ -139,7 +137,7 @@ jobs:
 
   report:
     if: >-
-      always() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       github.event_name != 'pull_request' && github.event_name != 'merge_group' && ! inputs.candidate
     needs: [image_checks, artifacthub]
     runs-on: ubuntu-26.04

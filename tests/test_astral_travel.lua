@@ -24,7 +24,7 @@ present = true
 update()
 assert(visible and icon.name == "plane" and tooltip:match("Travel Mode"))
 present = false
-onResume()
+update()
 assert(visible == false)
 present = true
 cmd = cmd .. " rd.luks.name=00000000-2222-3333-4444-555555555555=other"

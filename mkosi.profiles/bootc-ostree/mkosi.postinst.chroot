@@ -36,6 +36,10 @@ if test '!' -f /usr/lib/systemd/system/local-fs.target.wants/tmp.mount; then
   ln -sf ../tmp.mount /usr/lib/systemd/system/local-fs.target.wants
 fi
 
+# https://forge.fedoraproject.org/atomic/tracker/issues/145
+mkdir -p /usr/lib/systemd/system/sysinit.target.wants
+ln -s ../atomic-update-ca-trust.service /usr/lib/systemd/system/sysinit.target.wants/atomic-update-ca-trust.service
+
 # See https://github.com/containers/bootc/issues/358
 # basically systemd-tmpfiles doesn't follow symlinks; ordinarily our
 # tmpfiles.d unit for `/var/roothome` is fine, but this actually doesn't
@@ -60,3 +64,8 @@ stat /usr/lib/systemd/system/astral-swapfile.service
 stat /usr/lib/systemd/system/var-swapfile.swap
 grep -Fx 'ManagedOOMSwap=kill' /usr/lib/systemd/system/-.slice.d/10-astral-oomd-swap.conf
 grep -Fx 'zram-size = min(ram, 8192)' /usr/lib/systemd/zram-generator.conf
+
+# OSTree sets every mtime to 0, so Fedora's timestamp-based bytecode never
+# matches its source and Python recompiles each import on every launch.
+# Validate by source hash instead. Keep this after the last Python package.
+python3 -m compileall -q -f --invalidation-mode checked-hash /usr/lib{,64}/python3.*

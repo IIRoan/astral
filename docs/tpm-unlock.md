@@ -21,6 +21,11 @@ contents. They do not provide the same assurance as a measured UKI with a
 signed PCR policy. Changes to Secure Boot keys, dbx, or MOK policy can prevent
 automatic unlocking and require the recovery credential.
 
+Require a PIN on a laptop. Without one, the disk unlocks for whoever starts the
+machine. Someone who steals it may be able to change the boot options and start
+it with the disk already unlocked, without your password. A PIN stops that
+because the TPM releases the key only after it is typed.
+
 References: [systemd 259 enrollment and PCR documentation](https://www.freedesktop.org/software/systemd/man/259/systemd-cryptenroll.html)
 and [shim TPM measurements](https://github.com/rhboot/shim/blob/main/README.tpm).
 

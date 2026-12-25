@@ -24,5 +24,4 @@ function update()
   barWidget.setVisible(true)
 end
 
-function onResume() update() end
 noctalia.setUpdateInterval(3000)

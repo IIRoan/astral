@@ -11,6 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,6 +114,9 @@ if os.environ.get('CORRUPT_DOWNLOAD') == asset:
             path = self.fixtures / asset
             if tool == "cosign":
                 path.write_text(TOOL)
+            elif asset.endswith(".zip"):
+                with zipfile.ZipFile(path, "w") as bundle:
+                    bundle.writestr(tool, TOOL)
             else:
                 archive(path, {tool: TOOL.encode()}, "w:gz")
             checksum = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -186,7 +190,7 @@ if os.environ.get('CORRUPT_DOWNLOAD') == asset:
         self.assertEqual(len(self.calls("crane")), 1)
 
     def test_corrupt_downloads_are_not_installed_or_executed(self):
-        for tool in ("crane", "cosign", "oras"):
+        for tool in ("crane", "cosign", "oras", "luau"):
             with self.subTest(tool=tool):
                 self.env["CORRUPT_DOWNLOAD"] = self.assets[tool, "x86_64"]
                 self.run_script("build-scripts/ensure-tool", tool, success=False)
@@ -211,6 +215,12 @@ if os.environ.get('CORRUPT_DOWNLOAD') == asset:
         self.run_script("build-scripts/ensure-tool", "crane")
         self.assertEqual((cache / "crane").read_text(), TOOL)
         self.assertEqual(len(self.calls("curl")), 1)
+
+    def test_zipped_tool_is_installed_as_an_executable(self):
+        self.run_script("build-scripts/ensure-tool", "luau")
+        installed = self.src / "cache/luau"
+        self.assertEqual(installed.read_text(), TOOL)
+        self.assertTrue(os.access(installed, os.X_OK))
 
     def test_failed_download_does_not_leave_a_trusted_cache(self):
         self.env["DOWNLOAD_FAILURE"] = "1"

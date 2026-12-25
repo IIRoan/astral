@@ -38,14 +38,16 @@ The shipped 16-bit ramp begins at RGB `(4112, 4112, 4112)` and ends at
 
 The client does not change the monitor's mode, layout,
 hardware picture settings, or browser preferences. Hotplug events reapply the
-profile, a changed EDID releases it, and the user service restarts if the
-compositor connection fails. Stopping the service releases gamma control and
+profile, a changed EDID releases it within five seconds, and the user service
+restarts if the compositor connection fails. Until a monitor matches, the
+client sleeps until the compositor reports a change. Stopping the service releases gamma control and
 restores the compositor's original gamma state.
 
 Fresh installations use the user-unit preset. Existing accounts receive a
 separate, one-time migration through the deferred `update-user-setup` helper;
-their existing update-timer marker does not skip this migration. Subsequent
-logins preserve later disable choices, and existing masks are respected.
+their existing update-timer marker does not skip this migration. The image
+enables the service for all users, so a disable does not last. Mask it to turn
+it off for good.
 
 The protocol permits one gamma-control owner per output. Other gamma clients,
 including Noctalia Night Light, cannot independently adjust the Predator
