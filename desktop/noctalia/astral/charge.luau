@@ -1,23 +1,27 @@
 -- The widget owns hover, tooltip and clicks across both the glyph and the label.
 local root = "/sys/class/power_supply/"
-local battery
+-- Laptops can have two batteries. "Charging" on either one describes both.
+local rank = { Charging = 2, Discharging = 1 }
 
 function update()
-  if not battery then
-    for _, name in ipairs(noctalia.listDir(root) or {}) do
-      if name:match("^BAT%d+$") and noctalia.fileInfo(root .. name .. "/capacity") then
-        battery = root .. name .. "/"
-        break
-      end
+  local size, stored, status = 0, 0, nil
+  for _, name in ipairs(noctalia.listDir(root) or {}) do
+    local function number(file)
+      return tonumber(noctalia.readFile(root .. name .. "/" .. file) or "")
+    end
+    local percent = name:match("^BAT%d+$") and number("capacity")
+    if percent and percent >= 0 and percent <= 100 then
+      local full = number("energy_full") or number("charge_full") or 1
+      size, stored = size + full, stored + full * percent
+      local state = (noctalia.readFile(root .. name .. "/status") or ""):match("[^\n]+") or "Battery"
+      if not status or (rank[state] or 0) > (rank[status] or 0) then status = state end
     end
   end
-  local percent = battery and tonumber(noctalia.readFile(battery .. "capacity") or "")
-  if not percent or percent < 0 or percent > 100 then
-    battery = nil
+  if size <= 0 then
     barWidget.setVisible(false)
     return
   end
-  local status = (noctalia.readFile(battery .. "status") or ""):match("[^\n]+") or "Battery"
+  local percent = math.floor(stored / size + 0.5)
   local level = math.ceil(percent / 25)
   local name = level == 0 and "battery" or "battery-" .. level
   if status == "Charging" then name = "battery-charging" end
@@ -32,5 +36,4 @@ function update()
   barWidget.setVisible(true)
 end
 
-function onResume() update() end
 noctalia.setUpdateInterval(5000)

@@ -1,3 +1,4 @@
+local publish = require("./tailscale_status.luau")
 local outer, width = 404, 380
 local status, prefs, devices
 local generation = 0
@@ -68,7 +69,10 @@ local function run(args, authorize, done)
       end
     end
   end
-  if not noctalia.runAsync(args, finish) then finish(nil) end
+  -- Noctalia stops commands after five seconds by default. Changes can wait
+  -- for a password or the network, so allow them its maximum of one minute.
+  local timeout = (authorize or args[1] == "pkexec") and 60000 or nil
+  if not noctalia.runAsync(args, finish, timeout) then finish(nil) end
 end
 
 local function change(args, nextPage)
@@ -279,6 +283,7 @@ end
 load = function(page)
   run({ "tailscale", "status", "--json" }, false, function(output)
     status = noctalia.json.decode(output)
+    publish(status)
     devices = {}
     for _, peer in pairs(status.Peer or {}) do table.insert(devices, peer) end
     table.sort(devices, function(a, b) return a.HostName < b.HostName end)

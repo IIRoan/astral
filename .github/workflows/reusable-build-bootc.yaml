@@ -168,7 +168,6 @@ jobs:
           CI_IMAGE_VERSION: ${{ needs.generate_matrix.outputs.image_version }}
           CI_IMAGE_CREATED: ${{ needs.generate_matrix.outputs.image_created }}
           IMAGE_FULL: localhost/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           RELEASE_ARGUMENTS=()
@@ -176,7 +175,7 @@ jobs:
             RELEASE_ARGUMENTS+=("--release=$CI_MKOSI_RELEASE")
           fi
           sudo mkosi -B -ff --debug "--profile=base,base-desktop,bootc-ostree,brew,astral-bootc-ostree${CI_MKOSI_PROFILES:+,${CI_MKOSI_PROFILES}}" \
-            "${RELEASE_ARGUMENTS[@]}" "--environment=GITHUB_TOKEN=${GITHUB_TOKEN}" \
+            "${RELEASE_ARGUMENTS[@]}" \
             "--image-version=${CI_IMAGE_VERSION}" \
             "--oci-labels=org.opencontainers.image.version=${CI_IMAGE_VERSION} org.opencontainers.image.created=${CI_IMAGE_CREATED}"
 
@@ -302,6 +301,7 @@ jobs:
       - generate_matrix
     outputs:
       digest: ${{ steps.publish.outputs.digest }}
+      tags: ${{ steps.metadata.outputs.tags }}
     permissions:
       contents: read
       packages: write
@@ -424,17 +424,13 @@ jobs:
             while IFS= read -r LABEL; do
               podman manifest annotate --index --annotation "${LABEL}" "${TARGET_MANIFEST}"
             done <<< "${LABELS}"
+            # Publish only this commit's tag. The tags people install and update
+            # from move in the promote job, after the image has been verified.
             # HACK: push two times so layer annotations are present
             # TODO: remove me when https://github.com/containers/podman/issues/27796 fixed
             for _ in $(seq 2); do
-              while IFS= read -r TAG; do
-                DIGEST_ARGUMENT=()
-                if [ "${TAG}" = "${DEFAULT_TAG}" ]; then
-                  rm -f /tmp/manifest-digest
-                  DIGEST_ARGUMENT+=(--digestfile=/tmp/manifest-digest)
-                fi
-                podman manifest push --all=false --compression-format=zstd "${DIGEST_ARGUMENT[@]}" "${TARGET_MANIFEST}" "${TARGET_MANIFEST}:${TAG}" "--sign-passphrase-file=/dev/null" "--sign-by-sigstore-private-key=${PRIVATE_KEY_FILE}"
-              done <<< "${TAGS}"
+              rm -f /tmp/manifest-digest
+              podman manifest push --all=false --compression-format=zstd --digestfile=/tmp/manifest-digest "${TARGET_MANIFEST}" "${TARGET_MANIFEST}:${DEFAULT_TAG}-${GITHUB_SHA}" "--sign-passphrase-file=/dev/null" "--sign-by-sigstore-private-key=${PRIVATE_KEY_FILE}"
             done
           done
 
@@ -505,3 +501,39 @@ jobs:
             --signer-digest "$GITHUB_SHA" \
             --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/reusable-build-bootc.yaml" \
             --deny-self-hosted-runners
+
+  promote:
+    name: Release verified image
+    runs-on: ubuntu-26.04
+    if: ${{ inputs.publish }}
+    needs:
+      - manifest
+      - verify
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365 # v7.0.1
+
+      - name: Login to GitHub Container Registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: echo "${GITHUB_TOKEN}" | docker login -u "${GITHUB_ACTOR}" --password-stdin ghcr.io
+
+      - name: Point the public tags at the verified image
+        env:
+          DIGEST: ${{ needs.manifest.outputs.digest }}
+          TAGS: ${{ needs.manifest.outputs.tags }}
+        run: |
+          set -euo pipefail
+          : "${DIGEST:?verified digest missing}"
+          SRCDIR="$PWD" build-scripts/ensure-tool crane
+          image="${IMAGE_REGISTRY}/${IMAGE_NAME}"
+          # Computers update from the default tag, so move it last.
+          mapfile -t tags < <(grep -Fxv -- "$DEFAULT_TAG" <<< "$TAGS")
+          for tag in "${tags[@]}" "$DEFAULT_TAG"; do
+            cache/crane tag "$image@$DIGEST" "$tag"
+          done
+          test "$(cache/crane digest "$image:$DEFAULT_TAG")" = "$DIGEST"

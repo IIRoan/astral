@@ -7,20 +7,22 @@ EXPECTED_SESSION=Niri
 MAX_ATTEMPTS=10
 
 # Check the same client, assets and package compatibility at build and login.
+# Status 2 means only that Fedora shipped a greeter Frame was not built from.
 frame_ready() {
     [ -x "$FRAME" ] && [ -r "${FRAME%/*}/assets/wallpaper-ruins.jpg" ] &&
         [ -r "${FRAME%/*}/assets/fonts/tabler.ttf" ] && [ -r "${FRAME%/*}/assets/fonts/tabler.json" ] &&
         [ -r "${FRAME%/*}/assets/noctalia.svg" ] &&
-        [ "$("$GREETER" --version)" = "noctalia-greeter 1.7.3" ] &&
-        "$FRAME" sessions | grep -Fxiq "$EXPECTED_SESSION"
+        "$FRAME" sessions | grep -Fxiq "$EXPECTED_SESSION" || return 1
+    [ "$("$GREETER" --version)" = "noctalia-greeter 1.7.3" ] || return 2
 }
 
 if [ "${1:-}" = --check ]; then
-    if ! frame_ready; then
+    status=0
+    frame_ready || status=$?
+    if [ "$status" -ne 0 ]; then
         echo "Frame is unavailable with $("$GREETER" --version). Check assets, Niri discovery and the pinned greeter version." >&2
-        exit 1
     fi
-    exit 0
+    exit "$status"
 fi
 
 attempt=1

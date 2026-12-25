@@ -18,7 +18,9 @@ for greeter in /usr/bin/noctalia-greeter /usr/libexec/astral/frame/noctalia-gree
     "$greeter" sessions | grep -Fx Niri
     "$greeter" sessions | grep -Fx Astral
 done
-/usr/libexec/astral/noctalia-greeter-guard --check
+# A newer Fedora greeter only costs the Frame design: login uses the stock one.
+# Do not hold back every other update for it. CI warns until Frame is rebased.
+/usr/libexec/astral/noctalia-greeter-guard --check || [[ $? == 2 ]]
 test -x /usr/bin/noctalia-greeter-compositor
 foot --check-config --config=/usr/share/astral/recovery.ini
 test -x /usr/libexec/astral/start-niri

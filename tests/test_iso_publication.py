@@ -164,6 +164,40 @@ class IsoPublicationTests(unittest.TestCase):
         self.assertEqual(self.public, original)
         self.assertEqual(self.client.upload_file.call_count, 2)
 
+    def test_lost_delete_reply_restores_or_keeps_the_previous_version(self):
+        for deleted in (True, False):
+            with self.subTest(deleted=deleted):
+                self.client.upload_file.reset_mock()
+                self.existing()
+                original = self.public
+
+                def delete(*, Bucket, Key):
+                    if deleted:
+                        self.live = None
+                    raise OSError("reply lost")
+
+                self.client.delete_object.side_effect = delete
+                with self.assertRaisesRegex(OSError, "reply lost"):
+                    self.publish()
+                self.assertEqual(self.live, self.old)
+                self.assertEqual(self.public, original)
+                self.assertEqual(self.client.upload_file.call_count, int(deleted))
+
+    def test_own_unfinished_upload_does_not_block_recovery(self):
+        self.existing()
+        upload = self.client.upload_file.side_effect
+
+        def interrupt(path, *args, **kwargs):
+            if Path(path) == self.image:
+                self.client.list_multipart_uploads.return_value = {"Uploads": [{"Key": self.key}]}
+                raise OSError("transfer interrupted")
+            upload(path, *args, **kwargs)
+
+        self.client.upload_file.side_effect = interrupt
+        with self.assertRaisesRegex(OSError, "interrupted"):
+            self.publish()
+        self.assertEqual(self.live, self.old)
+
     def test_bad_checksum_readback_removes_replacement_before_restoring(self):
         self.existing()
         original = self.public

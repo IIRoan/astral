@@ -8,4 +8,11 @@ if [[ ${ASTRAL_SESSION:-} == 1 ]]; then
     /usr/bin/python3 -ISB /usr/share/astral/noctalia/layout.py ||
         echo "Astral could not prepare Frame, starting Noctalia with the available settings" >&2
 fi
-exec /usr/bin/noctalia
+# Noctalia draws the lock screen, so restart it after a crash. Pass Niri's whole
+# environment on to the apps it launches, and keep those apps running if
+# Noctalia itself stops. Such apps hold on to the old unit, so use a new name.
+mapfile -t names < <(compgen -e)
+systemd-run --user --quiet --collect --unit="astral-noctalia-$$" --description="Noctalia desktop shell" \
+    -p Restart=on-failure -p RestartSec=1 -p KillMode=process -p OOMPolicy=continue \
+    -p PartOf=graphical-session.target "${names[@]/#/--setenv=}" /usr/bin/noctalia ||
+    exec /usr/bin/noctalia

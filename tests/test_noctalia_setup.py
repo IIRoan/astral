@@ -138,6 +138,22 @@ fi
                     expected.append("msg action power-off-monitors")
                 self.assertEqual(calls.splitlines(), expected)
 
+    def test_lid_close_waits_for_a_restarting_shell(self):
+        script(self.home / "noctalia", """
+echo x >> "$HOME/tries"
+[ "$(wc -l < "$HOME/tries")" -ge "$READY" ] && echo locked
+""")
+        for name in ("sleep", "niri", "busctl"):
+            script(self.home / name, "exit 0")
+        for ready, tries, failed in ((3, 3, False), (99, 5, True)):
+            with self.subTest(ready=ready):
+                (self.home / "tries").unlink(missing_ok=True)
+                result = subprocess.run([HELPERS / "lid-close"], env=dict(self.env, READY=str(ready)),
+                                        capture_output=True, text=True)
+                self.assertEqual(result.stdout, "" if failed else "locked\n")
+                self.assertEqual("could not lock" in result.stderr, failed)
+                self.assertEqual(len((self.home / "tries").read_text().splitlines()), tries)
+
     def test_shell_defaults_follow_image_updates_without_replacing_saved_choices(self):
         self.run_init()
         profile = self.profile / "noctalia/config.toml"
@@ -207,12 +223,22 @@ fi
         self.assertTrue((self.home / "prefs/astral/desktop/niri/config.kdl").is_file())
         self.assertTrue((self.home / "apps/astral/desktop/noctalia/plugins/astral").is_dir())
         script(self.home / "niri", 'touch "$HOME/queried"; exit 1')
+        # Stand in for the user manager. Never start a unit in the real session.
+        script(self.home / "systemd-run", """
+[ -z "$BROKEN" ] || exit 1
+for arg; do echo "$arg"; done > "$HOME/unit"
+while [ "$1" != "$SHELL_BIN" ]; do
+    case "$1" in --setenv=*) name=${1#--setenv=}; eval "test \\"\\${$name+x}\\"" || exit 1;; esac
+    shift
+done
+exec "$@"
+""")
         shell = script(self.home / "shell", 'echo "$NOCTALIA_CONFIG_HOME|$NOCTALIA_DATA_HOME|$NOCTALIA_STATE_HOME|$XDG_CONFIG_HOME"')
         wrapper = (HELPERS / "start-noctalia").read_text().replace("/usr/share/astral", str(self.share))
         wrapper = wrapper.replace("/usr/bin/noctalia", str(shell))
 
         def launch(**options):
-            return subprocess.run(["bash", "-c", wrapper], env=dict(self.env, **env, **options),
+            return subprocess.run(["bash", "-c", wrapper], env=dict(self.env, **env, SHELL_BIN=str(shell), **options),
                                   capture_output=True, text=True, check=True).stdout.strip()
 
         self.assertEqual(launch(), "|||" + env["XDG_CONFIG_HOME"])
@@ -221,6 +247,12 @@ fi
             [str(self.home / folder / "astral/desktop") for folder in ("prefs", "apps", "state")]
             + [env["XDG_CONFIG_HOME"]]))
         self.assertTrue((self.home / "queried").exists())
+        unit = (self.home / "unit").read_text().splitlines()
+        for argument in ("Restart=on-failure", "KillMode=process", "PartOf=graphical-session.target",
+                         "--setenv=NOCTALIA_CONFIG_HOME", "--setenv=XDG_CONFIG_HOME"):
+            self.assertIn(argument, unit)
+        # Without a user manager the shell still starts, only without restarts.
+        self.assertEqual(launch(BROKEN="1"), "|||" + env["XDG_CONFIG_HOME"])
 
     def test_login_starts_only_the_selected_unit_and_leaves_other_sessions_alone(self):
         script(self.home / "systemctl", """
@@ -354,14 +386,15 @@ esac
             return result.returncode
 
         self.assertEqual(check(), 0)
-        self.assertNotEqual(check("1.8.0"), 0)
+        self.assertEqual(check("1.8.0"), 2)  # The build warns and ships the stock greeter.
         stock = f"{self.home}/noctalia-greeter --session Niri\n"
         self.assertEqual(launch(), f"{frame}/noctalia-greeter --session Niri\n")
         for name in ("Astral", "Plasma"):
             self.assertEqual(launch(session=name), f"{frame}/noctalia-greeter --session {name}\n")
         self.assertEqual(launch("1.8.0"), stock)
         paper.unlink()
-        self.assertNotEqual(check(), 0)
+        self.assertEqual(check(), 1)
+        self.assertEqual(check("1.8.0"), 1)
         self.assertEqual(launch(), stock)
         paper.touch()
         script(frame / "noctalia-greeter", 'if [ "$1" = sessions ]; then echo Niri; else exit 2; fi')

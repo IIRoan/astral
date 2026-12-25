@@ -116,7 +116,7 @@ if [[ "$choice" == 1 ]]; then
   exit 0
 fi
 
-if ! pin_choice="$(gum choose --header='PIN policy for PCRs 7+14' Cancel 'Require a PIN' 'No PIN')"; then
+if ! pin_choice="$(gum choose --header='Unlock PIN (recommended for laptops: without one, a thief may get past the disk encryption)' Cancel 'Require a PIN' 'No PIN')"; then
   exit "$cancel_status"
 fi
 case "$pin_choice" in

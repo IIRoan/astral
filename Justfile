@@ -34,16 +34,15 @@ build-ostree:
 build-sysupdate:
     mkosi -B --debug-shell --profile=base,base-desktop,sysupdate,brew,base
 
-build-iso:
-    mkosi -B --debug --profile=iso
-
 lint:
     podman run --rm -it --entrypoint=bootc {{ image }} container lint
 
 load:
     #!/usr/bin/env bash
-    set -x
-    podman load -i "$(find mkosi.output/* -maxdepth 0 -type d -printf "%T@ ,%p\n" -iname "_*" -print0 | sort -n | head -n1 | cut -d, -f2)" -q | cut -d: -f3 | xargs -I{} podman tag {} {{ image }}
+    set -xeuo pipefail
+    newest="$(find mkosi.output -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -n | tail -n1 | cut -d' ' -f2-)"
+    loaded="$(podman load -q -i "${newest:?No built image in mkosi.output}")"
+    podman tag "${loaded##*:}" {{ image }}
 
 bootc *ARGS:
     podman run \
@@ -77,7 +76,7 @@ rechunk $image_name=image:
     podman run --rm "--mount=type=image,src=${image_name},target=/chunkah" \
         -v "${CHUNKAH_CONFIG_FILE}:/chunkah-config.json:ro,Z" \
         -v "${CHUNKAH_OUTPUT_DIR}:/run/out:Z" \
-        quay.io/coreos/chunkah:latest build \
+        quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523 build \
         --verbose \
         --compressed \
         --max-layers 256 \

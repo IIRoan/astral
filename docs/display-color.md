@@ -38,8 +38,9 @@ The shipped 16-bit ramp begins at RGB `(4112, 4112, 4112)` and ends at
 
 The client does not change the monitor's mode, layout,
 hardware picture settings, or browser preferences. Hotplug events reapply the
-profile, a changed EDID releases it, and the user service restarts if the
-compositor connection fails. Stopping the service releases gamma control and
+profile, a changed EDID releases it within five seconds, and the user service
+restarts if the compositor connection fails. Without a matching monitor the
+client sleeps until the compositor reports a change. Stopping the service releases gamma control and
 restores the compositor's original gamma state.
 
 Fresh installations use the user-unit preset. Existing accounts receive a

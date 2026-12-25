@@ -1,7 +1,7 @@
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
 
@@ -23,7 +23,7 @@ jobs:
 
       - name: Merge routine Action updates after required image checks
         if: >-
-          steps.metadata.outputs.package-ecosystem == 'github-actions' &&
+          steps.metadata.outputs.package-ecosystem == 'github_actions' &&
           steps.metadata.outputs.maintainer-changes == 'false' &&
           contains(fromJSON('["version-update:semver-patch", "version-update:semver-minor"]'), steps.metadata.outputs.update-type)
         env:

@@ -253,8 +253,14 @@ a successful staging command does not prove boot finalization succeeded.
 Keep the working rollback deployment and repair capacity before retrying;
 do not delete kernel files by hand.
 
-PR runs build and test both images without publishing. `Verify published image`
-is therefore skipped there. The other skipped jobs are housekeeping:
+On `main`, a build first publishes only its commit's tag, such as
+`latest-COMMIT_SHA`. `Verify published image` checks the signatures and
+provenance of that exact digest. `Release verified image` then points the public
+tags at it, with `latest` last, so computers never update to an image that
+failed verification.
+
+PR runs build and test both images without publishing. Those two jobs are
+therefore skipped there. The other skipped jobs are housekeeping:
 `keepalive` maintains scheduled workflows, `report` tracks production build
 failures, and Dependabot's `enable` only handles dependency PRs.
 
@@ -266,7 +272,7 @@ gh workflow run build-standard-bootc.yaml --ref feat/fedora-45 -f candidate=true
 ```
 
 This publishes only `candidate-RUN_ID-RUN_ATTEMPT` tags and their commit/architecture
-variants. It does not change `latest`, Fedora-version or date tags. Publishing
+variants, in the same order. It does not change `latest`, Fedora-version or date tags. Publishing
 guards reject PR events and candidate tags that do not belong to that run. The
 candidate run verifies signatures on the index and both architectures, and
 binds the index provenance to the exact source commit, branch and reusable

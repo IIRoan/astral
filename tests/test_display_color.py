@@ -28,7 +28,8 @@ class DisplayColorTests(unittest.TestCase):
         required = ["cc", "wayland-scanner", "pkg-config"]
         if not all(shutil.which(name) for name in required):
             raise unittest.SkipTest("Wayland development tools are required")
-        subprocess.run(["pkg-config", "--exists", "wayland-client", "wayland-server"], check=True)
+        if subprocess.run(["pkg-config", "--exists", "wayland-client", "wayland-server"]).returncode:
+            raise unittest.SkipTest("Wayland development headers are required")
         cls.build = tempfile.TemporaryDirectory()
         build = Path(cls.build.name)
         subprocess.run(["bash", str(ROOT / "build-scripts/build-display-color")], check=True,
@@ -155,7 +156,7 @@ class DisplayColorTests(unittest.TestCase):
         self.start_client()
         self.wait_for(lambda: any(e["event"] == "ramp-verified" for e in self.events()))
         (self.sysfs / "card1-DP-5/edid").write_bytes(edid(serial="replacement"))
-        self.wait_for(lambda: any(e["event"] == "restored" for e in self.events()))
+        self.wait_for(lambda: any(e["event"] == "restored" for e in self.events()), timeout=14)
         self.assertEqual([e["event"] for e in self.events()], ["claimed", "ramp-verified", "restored"])
 
     def test_rejected_control_is_released_and_retried(self):
@@ -193,6 +194,22 @@ class DisplayColorTests(unittest.TestCase):
         client.terminate()
         self.assertEqual(client.wait(timeout=5), 0)
         self.assertEqual(self.events(), [])
+
+    def test_sleeps_without_a_matching_monitor_and_still_stops_on_a_signal(self):
+        (self.sysfs / "card1-DP-5/edid").write_bytes(edid(serial="other"))
+        self.start_server()
+        client = self.start_client()
+        time.sleep(.3)
+
+        def sleeps():
+            status = Path(f"/proc/{client.pid}/status").read_text()
+            return int(status.split("\nvoluntary_ctxt_switches:")[1].split()[0])
+
+        before = sleeps()
+        time.sleep(2.5)
+        self.assertEqual(sleeps(), before)
+        client.terminate()
+        self.assertEqual(client.wait(timeout=5), 0)
 
     def test_gain_one_does_not_claim_gamma(self):
         self.start_server()

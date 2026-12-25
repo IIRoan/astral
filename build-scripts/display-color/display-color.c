@@ -175,7 +175,9 @@ static void consider_output(struct output *output) {
         return;
     }
     if (!state->apply || (state->gain == 1.0 && state->black_level == 0.0) || !state->manager || !output->ready ||
-        time(NULL) < output->retry_after || !matches_output(output)) return;
+        time(NULL) < output->retry_after) return;
+    output->retry_after = 0;
+    if (!matches_output(output)) return;
     output->control = zwlr_gamma_control_manager_v1_get_gamma_control(state->manager, output->proxy);
     zwlr_gamma_control_v1_add_listener(output->control, &gamma_listener, output);
 }
@@ -312,15 +314,31 @@ int main(int argc, char **argv) {
         sigemptyset(&action.sa_mask);
         sigaction(SIGTERM, &action, NULL);
         sigaction(SIGINT, &action, NULL);
+        // Deliver signals only inside ppoll, so none is missed before an unlimited wait.
+        sigset_t blocked, waiting;
+        sigemptyset(&blocked);
+        sigaddset(&blocked, SIGTERM);
+        sigaddset(&blocked, SIGINT);
+        sigprocmask(SIG_BLOCK, &blocked, &waiting);
         while (running) {
-            for (struct output *output = state.outputs; output; output = output->next) consider_output(output);
+            // Sleep until the compositor reports a change. Only a corrected
+            // monitor needs its identity rechecked, and a refused one a retry.
+            struct timespec delay = {0};
+            for (struct output *output = state.outputs; output; output = output->next) {
+                consider_output(output);
+                if (output->retry_after) delay.tv_sec = 1;
+                else if (output->control && !delay.tv_sec) delay.tv_sec = 5;
+            }
             if (wl_display_dispatch_pending(state.display) < 0) { result = 1; break; }
-            if (wl_display_flush(state.display) < 0 && errno != EAGAIN) { result = 1; break; }
             struct pollfd pollfd = {.fd = wl_display_get_fd(state.display), .events = POLLIN};
-            int status = poll(&pollfd, 1, 1000);
+            if (wl_display_flush(state.display) < 0) {
+                if (errno != EAGAIN) { result = 1; break; }
+                pollfd.events |= POLLOUT;
+            }
+            int status = ppoll(&pollfd, 1, delay.tv_sec ? &delay : NULL, &waiting);
             if (status < 0 && errno == EINTR) continue;
             if (status < 0 || (pollfd.revents & (POLLERR | POLLHUP | POLLNVAL))) { result = 1; break; }
-            if (status && wl_display_dispatch(state.display) < 0) { result = 1; break; }
+            if ((pollfd.revents & POLLIN) && wl_display_dispatch(state.display) < 0) { result = 1; break; }
         }
     }
     while (state.outputs) {

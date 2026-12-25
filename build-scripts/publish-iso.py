@@ -49,9 +49,10 @@ def fingerprint(iso):
     return checksum.hexdigest(), f"{parts.hexdigest()}-{count}"
 
 
-def current(client, bucket, key):
-    # Never clean up unknown objects or another run's incomplete uploads.
-    if client.list_multipart_uploads(Bucket=bucket, MaxUploads=1).get("Uploads"):
+def current(client, bucket, key, recovering=False):
+    # Never clean up unknown objects or another run's incomplete uploads. The
+    # upload that just failed can be listed too and must not block recovery.
+    if not recovering and client.list_multipart_uploads(Bucket=bucket, MaxUploads=1).get("Uploads"):
         raise RuntimeError("Unfinished R2 upload in the installer bucket")
     result = client.list_objects_v2(Bucket=bucket, MaxKeys=3)
     keys = {item["Key"] for item in result.get("Contents", [])}
@@ -106,13 +107,16 @@ def publish(client, transfer, directory, latest_digest, bucket, key):
             return
 
         # Uploading over an existing key temporarily bills both multipart bodies.
-        client.delete_object(Bucket=bucket, Key=key)
         try:
+            # A delete can succeed even if its reply never arrives.
+            client.delete_object(Bucket=bucket, Key=key)
             if current(client, bucket, key) is not None:
                 raise RuntimeError("Previous installer still present")
             upload(client, transfer, bucket, key, iso, digest, etag, metadata)
         except Exception:
-            failed = current(client, bucket, key)
+            failed = current(client, bucket, key, recovering=True)
+            if failed is not None and failed["ETag"] == previous["ETag"]:
+                raise  # The previous installer is still public.
             if failed is not None:
                 if failed["Metadata"].get("sha256") != digest:
                     raise RuntimeError("Installer changed during replacement, refusing to delete it")

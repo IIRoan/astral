@@ -160,8 +160,8 @@ update:
 
         # Ensure brew is on PATH for this recipe.
         eval "$("${brew_bin}" shellenv)"
-        brew update
-        brew upgrade
+        # run_step's "if" turns errexit off in here.
+        brew update && brew upgrade
     }
 
     run_step "System image" update_system
@@ -216,13 +216,10 @@ update-firmware:
     esac
 
     echo
-    if ! gum confirm "Apply the firmware updates listed above?"; then
-        echo "Cancelled."
-        exit 0
-    fi
-
     echo "=== Applying firmware updates ==="
-    fwupdmgr update --assume-yes
+    echo "Have your disk recovery key ready. A firmware or Secure Boot update can stop automatic unlocking."
+    # fwupd asks before each update and shows its own disk encryption warning.
+    fwupdmgr update
     rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/astral/firmware-notify.json"
 
     echo
@@ -240,11 +237,13 @@ toggle-firmware-notifications:
 
     if systemctl --user is-enabled --quiet astral-firmware-check.timer; then
         if gum confirm --default=no "Disable daily firmware update notifications? (updates are never applied automatically)"; then
-            systemctl --user disable --now astral-firmware-check.timer
+            # The image enables this timer for all users, so only a mask overrides it.
+            systemctl --user mask --now astral-firmware-check.timer
             echo "Firmware update notifications disabled"
         fi
     else
         if gum confirm "Enable daily firmware update notifications? (notify only — never auto-applies)"; then
+            systemctl --user unmask astral-firmware-check.timer
             systemctl --user enable --now astral-firmware-check.timer
             echo "Firmware update notifications enabled (notify only)"
             systemctl --user start astral-firmware-check.service || true
@@ -386,13 +385,13 @@ toggle-updates ACTION="prompt":
     CURRENT_STATE="$(systemctl is-enabled bootc-fetch-apply-updates.timer)"
 
     enable_updates() {
-        sudo systemctl enable --now bootc-fetch-apply-updates.timer
-        echo "Updates have been enabled"
+        sudo systemctl enable --now bootc-fetch-apply-updates.timer &&
+            echo "Updates have been enabled"
     }
 
     disable_updates() {
-        sudo systemctl disable --now bootc-fetch-apply-updates.timer
-        echo "Updates have been disabled"
+        sudo systemctl disable --now bootc-fetch-apply-updates.timer &&
+            echo "Updates have been disabled"
     }
 
     case "${ACTION}" in

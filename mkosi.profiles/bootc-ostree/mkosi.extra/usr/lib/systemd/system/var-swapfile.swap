@@ -2,6 +2,8 @@
 Description=Disk-backed swap on /var/swapfile
 Documentation=https://github.com/iiroan/astral
 ConditionVirtualization=!container
+# astral-swapfile.service skips creation when the disk is too small.
+ConditionPathExists=/var/swapfile
 Requires=astral-swapfile.service
 After=astral-swapfile.service
 

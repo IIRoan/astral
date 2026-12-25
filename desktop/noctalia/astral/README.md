@@ -35,7 +35,10 @@ Preferences reads the installed client's settings. Tools includes diagnostics,
 file receipt, the admin console and a command list from the installed CLI.
 Text settings, file paths and advanced commands open in Foot for input.
 Tailscale may ask for administrator authentication when changing settings or
-listing profiles. Reopen the panel to refresh after external changes.
+listing profiles. You have one minute to answer before Noctalia cancels the
+change. Reopen the panel to refresh after external changes. All bars share one
+status check every 15 seconds, or every minute while Tailscale is not running.
+Changes made in the panel show at once.
 
 Focus listens to Niri's event stream. It reads Noctalia's cached system
 metrics every two seconds. Each meter has ten segments spanning 0–100%
@@ -51,7 +54,8 @@ brightness appear only when the corresponding hardware is available.
 Noctalia’s tray shows registered apps inline, including passive ones. Focus
 hides the Fcitx keyboard indicator. The battery icon and percentage
 share one button and tooltip. The widget reads status and capacity from
-Linux sysfs every five seconds and shows a bolt only while charging.
+Linux sysfs every five seconds and shows a bolt only while charging. On a
+laptop with two batteries it shows their combined charge, weighted by capacity.
 
 The device, calendar and session widgets use Noctalia's own controls. The launcher
 handles keyboard input because [bar widgets cannot take keyboard focus](https://docs.noctalia.dev/noctalia/v5.7.0/plugins/development/declarative-ui/).
@@ -98,7 +102,9 @@ cat "/run/astral-cpu-power-$USER/watts"   # first sample after two seconds
 ```
 
 To remove that manual instance from startup, run
-`sudo systemctl disable --now "astral-cpu-power@$USER.service"`.
+`sudo systemctl disable --now "astral-cpu-power@$USER.service"`. Then remove
+`/etc/systemd/system/astral-cpu-power@.service`, which would otherwise replace
+the unit from newer images.
 The bar keeps the other meters and the profile switcher.
 
 ## Launcher
@@ -125,7 +131,7 @@ The Astral session already has the plugin, bar and palette. The following
 instructions modify the ordinary Noctalia profile for development or older
 installations without a plugin link.
 
-Tested with Noctalia 5.7.0, Niri 26.04 and Python 3. From the Astral repository
+Tested with Noctalia 5.8.0, Niri 26.04 and Python 3. From the Astral repository
 root, make a [local plugin link](https://docs.noctalia.dev/noctalia/v5.7.0/plugins/development/workflow/)
 and enable it in the current Noctalia session.
 
@@ -171,8 +177,8 @@ Window moves require no polling, background helper or change to Niri's bindings.
 
 ```bash
 noctalia plugins lint desktop/noctalia/astral
-luajit tests/test_astral_charge.lua
-luajit tests/test_astral_power_history.lua
+for test in tests/test_astral_*.lua; do luajit "$test"; done
+SRCDIR="$PWD" build-scripts/ensure-tool luau
 python3 -B -m unittest discover -s tests -p 'test_astral_*.py' -v
 python3 -B -m unittest discover -s tests -p 'test_noctalia_setup.py' -v
 ```

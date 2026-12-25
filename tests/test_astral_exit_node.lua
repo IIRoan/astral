@@ -1,10 +1,22 @@
-local command, callback, icon, tip, buttons
+local command, callback, limit, interval, icon, tip, buttons
+local shared, watchers = {}, {}
 noctalia = {
-  setUpdateInterval = function(ms) assert(ms == 5000) end,
+  setUpdateInterval = function(ms) interval = ms end,
+  state = {
+    get = function(key) return shared[key] end,
+    set = function(key, value)
+      shared[key] = value
+      for _, watcher in ipairs(watchers[key] or {}) do watcher(value) end
+    end,
+    watch = function(key, watcher)
+      watchers[key] = watchers[key] or {}
+      table.insert(watchers[key], watcher)
+    end,
+  },
   json = { decode = function(value) return value end },
-  runAsync = function(args, cb)
+  runAsync = function(args, cb, timeout)
     assert(not callback)
-    command, callback = table.concat(args, " "), cb
+    command, callback, limit = table.concat(args, " "), cb, timeout
     return true
   end,
   pluginDir = function() return "/plugin" end,
@@ -48,11 +60,26 @@ local function loaded()
   reply("tailscale get --json", { ["accept-dns"] = true, ["exit-node-allow-lan-access"] = false, hostname = "" })
 end
 
-dofile("desktop/noctalia/astral/exit_node.luau")
+local plugin = "desktop/noctalia/astral/"
+package.loaded["./tailscale_status.luau"] = dofile(plugin .. "tailscale_status.luau")
+-- Two bars share one check.
+dofile(plugin .. "exit_node.luau")
+dofile(plugin .. "exit_node.luau")
+assert(not command and tip == "Tailscale · Unavailable")
+dofile(plugin .. "tailscale_service.luau")
+assert(interval == 15000)
+update()
 update()
 reply(read, status)
+assert(#watchers.tailscale == 2 and not callback)
 assert(icon.fill == "on_surface" and tip:find("100.64.0.1", 1, true))
-dofile("desktop/noctalia/astral/tailscale.luau")
+update()
+reply(read, "", "not running", 1)
+assert(interval == 60000 and tip == "Tailscale · Unavailable")
+onResume()
+reply(read, status)
+assert(interval == 15000 and tip:find("Exit node off"))
+dofile(plugin .. "tailscale.luau")
 onOpen()
 loaded()
 assert(buttons["Direct internet"].selected)
@@ -61,13 +88,16 @@ click("Disconnect")
 assert(not command and buttons.Apply)
 click("Cancel")
 click("home")
+assert(limit == 60000)
 reply("tailscale set --exit-node=100.64.0.2", "", "Access denied", 1)
+-- Typing a password takes longer than the default limit of five seconds.
+assert(limit == 60000)
 reply("pkexec /usr/bin/tailscale set --exit-node=100.64.0.2")
+assert(not limit)
 status.ExitNodeStatus = { ID = "a", Online = true }
 loaded()
 assert(buttons.home.selected)
-update()
-reply(read, status)
+-- The bar follows the panel without waiting for the next check.
 assert(icon.fill == "primary" and tip:find("home"))
 status.ExitNodeStatus.Online = false
 peer.Online = false

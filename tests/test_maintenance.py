@@ -118,6 +118,23 @@ print(os.environ['BTRFS'])
         self.assertIn("timer enabled; service failed (exit-code)", result.stdout)
         self.assertEqual(self.notifications(), [])
 
+    def test_update_that_failed_during_shutdown_is_reported(self):
+        self.env["UNITS"] = json.dumps({"system:ostree-boot-complete.service": {"ActiveState": "failed"}})
+        self.run_helper("update-health", "--notify")
+        self.assertIn("could not be installed at shutdown", self.notifications()[0])
+
+    def test_group_repair_compares_whole_names(self):
+        shadow, groups = self.tmp / "gshadow", self.tmp / "group"
+        shadow.write_text("root:::\nrpcuser:!*::\naxb:!*::\n")
+        groups.write_text("root:x:0:\nrpc:x:32:\nrpcuser:x:29:\na.b:x:40:\n")
+        helper = ROOT / "mkosi.profiles/bootc-ostree/mkosi.extra/usr/bin/rechunker-group-fix"
+        for _ in range(2):
+            subprocess.run(["bash", helper, shadow, groups], check=True)
+            self.assertEqual(shadow.stat().st_mode & 0o777, 0)
+            shadow.chmod(0o600)
+            self.assertEqual(shadow.read_text().splitlines(),
+                             ["root:::", "rpcuser:!*::", "axb:!*::", "rpc:!*::", "a.b:!*::"])
+
     def test_waiting_for_first_update_is_not_a_skip_or_success(self):
         self.env["UNITS"] = json.dumps({
             "system:bootc-fetch-apply-updates.timer": {"NextElapseUSecRealtime": "tomorrow"},

@@ -11,6 +11,7 @@ enable fwupd-refresh.timer
 enable greetd.service
 enable ntpd-rs.service
 enable systemd-resolved.service
+enable tailscaled.service
 enable cardwired.service
 enable astral-swapfile.service
 enable var-swapfile.swap

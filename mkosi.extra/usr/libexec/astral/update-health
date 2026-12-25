@@ -46,6 +46,13 @@ check_update system brew-update 'Homebrew metadata'
 check_update system brew-upgrade 'Homebrew packages'
 check_update user astral-firmware-check 'Firmware checks'
 
+# A staged update is installed at shutdown. If that failed, the old image boots
+# again and the same update is staged once more, which looks like a pending reboot.
+if [[ "$(systemctl show ostree-boot-complete.service -p ActiveState --value)" == failed ]]; then
+    echo 'System image: the last update could not be installed at shutdown. Check free space with: df -h /boot' >&2
+    failures+=('System image: the last update could not be installed at shutdown. /boot may be full.')
+fi
+
 staged=""
 if command -v rpm-ostree >/dev/null 2>&1; then
     # A failed status query must not suppress alerts already collected above.

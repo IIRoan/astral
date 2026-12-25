@@ -4,11 +4,12 @@
 set -euo pipefail
 
 : "${SRCDIR:?SRCDIR must point to the source checkout}"
-tool="${1:?Specify crane, cosign or oras}"
+tool="${1:?Specify crane, cosign, oras or luau}"
 case "$tool" in
     crane) repository=google/go-containerregistry ;;
     cosign) repository=sigstore/cosign ;;
     oras) repository=oras-project/oras ;;
+    luau) repository=luau-lang/luau ;;
     *) echo "Unsupported build tool: $tool" >&2; exit 1 ;;
 esac
 
@@ -41,6 +42,9 @@ fi
 
 if [ "$tool" = cosign ]; then
     install -m 0755 "$work/artifact" "$work/installed"
+elif [ "$tool" = luau ]; then
+    unzip -p "$work/artifact" luau > "$work/installed"
+    chmod 0755 "$work/installed"
 else
     tar -xzf "$work/artifact" -C "$work" --no-same-owner --no-same-permissions "$tool"
     install -m 0755 "$work/$tool" "$work/installed"
