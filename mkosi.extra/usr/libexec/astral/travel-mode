@@ -127,6 +127,9 @@ def change(disk, marker=None):
     secret = subprocess.check_output(["systemd-ask-password", "-n", "--echo=no", "--timeout=0",
                                       "Disk passphrase or recovery key:"])
     require(secret, "Empty credential.")
+    # Fetching an offline key can outlast sudo's own timeout. Renew it first, or
+    # a correct key would be reported as wrong.
+    subprocess.run(["sudo", "-v"], check=True)
     verify(disk, slots, secret)
     print("Credential verified. Save it offline. Do not edit disk keys in another window.")
     if tpm:

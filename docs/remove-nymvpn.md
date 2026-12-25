@@ -10,6 +10,7 @@ and state, and the current user's app permissions. Loose user files go to Trash.
 The shared Flathub remote and other applications stay installed.
 
 ```bash
+(
 set -euo pipefail
 
 app_id=net.nymtech.NymVPN
@@ -46,6 +47,7 @@ for path in \
         gio trash -- "$path"
     fi
 done
+)
 ```
 
 `/opt` and `/usr/local` are backed by `/var/opt` and `/var/usrlocal` on Astral;

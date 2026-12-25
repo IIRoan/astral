@@ -96,6 +96,25 @@ class BuildMetadataTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(output, "")
 
+    def test_only_the_nightly_build_tries_again(self):
+        source = WORKFLOW.read_text().split("      - name: Build image\n", 1)[1]
+        source = textwrap.dedent(source.split("        run: |\n", 1)[1].split("\n      - name:", 1)[0])
+        for event, failures, attempts, succeeds in (("schedule", 1, 2, True), ("schedule", 2, 2, False),
+                                                    ("push", 1, 1, False), ("push", 0, 1, True)):
+            with self.subTest(event=event, failures=failures), tempfile.TemporaryDirectory() as directory:
+                log = Path(directory) / "calls"
+                # Functions win over PATH, so this can never reach the real sudo.
+                stubs = f'sudo() {{ echo "$*" >> "{log}"; [ "$(wc -l < "{log}")" -gt {failures} ]; }}\nsleep() {{ :; }}\n'
+                result = subprocess.run(["bash", "-c", stubs + source], capture_output=True, text=True,
+                                        stdin=subprocess.DEVNULL, env={
+                    "PATH": "/usr/bin:/bin", "GITHUB_EVENT_NAME": event, "GITHUB_TOKEN": "", "CI_MKOSI_RELEASE": "",
+                    "CI_MKOSI_PROFILES": "", "CI_IMAGE_VERSION": "45.1.1", "CI_IMAGE_CREATED": "now"})
+                calls = log.read_text().splitlines()
+                self.assertEqual(len(calls), attempts)
+                self.assertEqual(len(set(calls)), 1)
+                self.assertIn("--image-version=45.1.1", calls[0])
+                self.assertEqual(result.returncode == 0, succeeds, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

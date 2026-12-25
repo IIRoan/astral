@@ -37,6 +37,8 @@ class TravelMode(unittest.TestCase):
                     change("fixture")
                 commands = [call.args[0] for call in run.call_args_list]
                 self.assertEqual(sum("--wipe-slot=tpm2" in cmd for cmd in commands), expected)
+                first = next(i for i, cmd in enumerate(commands) if "--test-passphrase" in cmd)
+                self.assertEqual(commands[first - 1], ["sudo", "-v"])
                 for cmd in commands:
                     if "--test-passphrase" in cmd:
                         self.assertEqual(cmd[cmd.index("--key-slot")+1], "0")
