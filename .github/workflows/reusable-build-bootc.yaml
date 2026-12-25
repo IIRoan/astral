@@ -507,6 +507,7 @@ jobs:
     runs-on: ubuntu-26.04
     if: ${{ inputs.publish }}
     needs:
+      - generate_matrix
       - manifest
       - verify
     permissions:
@@ -526,11 +527,20 @@ jobs:
         env:
           DIGEST: ${{ needs.manifest.outputs.digest }}
           TAGS: ${{ needs.manifest.outputs.tags }}
+          IMAGE_CREATED: ${{ needs.generate_matrix.outputs.image_created }}
         run: |
           set -euo pipefail
           : "${DIGEST:?verified digest missing}"
           SRCDIR="$PWD" build-scripts/ensure-tool crane
           image="${IMAGE_REGISTRY}/${IMAGE_NAME}"
+          # Re-running an old failed release must not send computers back.
+          if [[ "$DEFAULT_TAG" == latest ]]; then
+            live="$(cache/crane manifest "$image:latest" | jq -er '.annotations["org.opencontainers.image.created"]')"
+            if [[ "$live" > "$IMAGE_CREATED" ]]; then
+              echo "::error::latest already points at a newer image, created $live. Start a new build instead."
+              exit 1
+            fi
+          fi
           # Computers update from the default tag, so move it last.
           mapfile -t tags < <(grep -Fxv -- "$DEFAULT_TAG" <<< "$TAGS")
           for tag in "${tags[@]}" "$DEFAULT_TAG"; do

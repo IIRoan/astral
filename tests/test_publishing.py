@@ -89,7 +89,11 @@ class PublishingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for path, body in {
                 "build-scripts/ensure-tool": "exit 0",
-                "cache/crane": 'echo "$*" >> calls; [ "$1" != digest ] || echo "$CURRENT"; [ "$3" != "$BROKEN" ]',
+                "cache/crane": '''
+if [ "$1" = manifest ]; then
+    echo "{\\"annotations\\": {\\"org.opencontainers.image.created\\": \\"$LIVE\\"}}"; exit
+fi
+echo "$*" >> calls; [ "$1" != digest ] || echo "$CURRENT"; [ "$3" != "$BROKEN" ]''',
             }.items():
                 stub = Path(tmp, path)
                 stub.parent.mkdir()
@@ -99,7 +103,8 @@ class PublishingTests(unittest.TestCase):
             def promote(tags, **changes):
                 Path(tmp, "calls").unlink(missing_ok=True)
                 env = {"IMAGE_REGISTRY": "registry", "IMAGE_NAME": "astral", "DEFAULT_TAG": "latest",
-                       "DIGEST": digest, "CURRENT": digest, "TAGS": "\n".join(tags), "BROKEN": "none"}
+                       "DIGEST": digest, "CURRENT": digest, "TAGS": "\n".join(tags), "BROKEN": "none",
+                       "IMAGE_CREATED": "2026-12-25T10:00:00Z", "LIVE": "2026-12-24T23:59:59Z"}
                 result = subprocess.run(["bash", "-c", script], cwd=tmp, env=self.env | env | changes,
                                         capture_output=True, text=True)
                 calls = Path(tmp, "calls")
@@ -115,6 +120,18 @@ class PublishingTests(unittest.TestCase):
             self.assertFalse(any(call.endswith(" latest") for call in calls))
             self.assertNotEqual(promote(["latest"], CURRENT="sha256:other")[0], 0)
             self.assertEqual(promote(["latest"], DIGEST=""), (1, []))
+            # Re-running an old release keeps the newer image. The same one may finish.
+            self.assertEqual(promote(["latest", "45"], LIVE="2026-12-25T10:00:01Z"), (1, []))
+            self.assertEqual(promote(["latest"], LIVE="2026-12-25T10:00:00Z")[0], 0)
+
+    def test_nothing_public_moves_before_verification(self):
+        workflow = WORKFLOW.read_text()
+        promote = workflow.split("\n  promote:\n", 1)[1]
+        self.assertIn("      - verify\n", promote.split("    steps:\n", 1)[0])
+        pushes = [line for line in workflow.splitlines() if "podman manifest push" in line]
+        self.assertEqual(len(pushes), 1)
+        self.assertIn('"${TARGET_MANIFEST}:${DEFAULT_TAG}-${GITHUB_SHA}"', pushes[0])
+        self.assertEqual(workflow.count("cache/crane tag "), 1)
 
 
 if __name__ == "__main__":

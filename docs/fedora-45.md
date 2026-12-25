@@ -254,10 +254,12 @@ Keep the working rollback deployment and repair capacity before retrying;
 do not delete kernel files by hand.
 
 On `main`, a build first publishes only its commit's tag, such as
-`latest-COMMIT_SHA`. `Verify published image` checks the signatures and
+`latest-COMMIT_SHA`, and the intermediate `latest-amd64` and `latest-arm64`. Do
+not install from those. `Verify published image` checks the signatures and
 provenance of that exact digest. `Release verified image` then points the public
 tags at it, with `latest` last, so computers never update to an image that
-failed verification.
+failed verification. It refuses to replace a newer `latest`, so re-running an
+old failed release cannot move computers back. Start a new build instead.
 
 PR runs build and test both images without publishing. Those two jobs are
 therefore skipped there. The other skipped jobs are housekeeping:

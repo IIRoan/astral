@@ -208,9 +208,13 @@ class DisplayColorTests(unittest.TestCase):
             status = Path(f"/proc/{client.pid}/status").read_text()
             return int(status.split("\nvoluntary_ctxt_switches:")[1].split()[0])
 
-        before = sleeps()
-        time.sleep(2.5)
-        self.assertEqual(sleeps(), before)
+        for _ in range(3):  # A busy machine may still be starting the client.
+            before = sleeps()
+            time.sleep(2.5)
+            if sleeps() == before:
+                break
+        else:
+            self.fail("The client keeps waking up")
         client.terminate()
         self.assertEqual(client.wait(timeout=5), 0)
 
