@@ -23,13 +23,10 @@ status:
     else
         echo "Signing key: missing"
     fi
-    policy=/etc/containers/policy.json
-    [[ -e "$policy" ]] || policy=/usr/share/containers/policy.json
-    if grep -q 'ghcr.io/iiroan' "$policy" 2>/dev/null \
-        && grep -q 'sigstoreSigned' "$policy" 2>/dev/null; then
+    if problem=$(ajust verify-image 2>&1 >/dev/null); then
         echo "Signature policy: ghcr.io/iiroan requires astral.pub"
     else
-        echo "Signature policy: not installed"
+        echo "Signature policy: ${problem%%$'\n'*}"
     fi
     echo
     echo "=== Automatic update health ==="

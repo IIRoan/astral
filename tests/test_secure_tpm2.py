@@ -215,6 +215,14 @@ class SecureTpm2Tests(unittest.TestCase):
         self.assertEqual(self.calls("systemd-cryptenroll"), [])
         self.assertEqual(self.calls("luks-tpm2-autounlock"), [])
 
+    def test_folder_that_cannot_be_private_is_removed_again(self):
+        stat = self.bin / "stat"
+        stat.write_text("#!/bin/sh\necho 755\n")
+        stat.chmod(0o755)
+        result = self.run_helper(expected=None)
+        self.assertIn("private directory permissions", result.stderr)
+        self.assertEqual(list(self.recovery.iterdir()), [])
+
     def test_cancelled_enrollment_does_not_report_verified_setup(self):
         result = self.run_helper(ENROLL_CANCEL="1")
         self.assertIn("Setup canceled", result.stdout)
