@@ -23,6 +23,9 @@ size_gb=$(( ram_kb / 1024 / 1024 ))
 (( size_gb < MIN_GB )) && size_gb=$MIN_GB
 (( size_gb > MAX_GB )) && size_gb=$MAX_GB
 
+# Free the space of an interrupted attempt before measuring.
+rm -f "$SWAPFILE.partial"
+
 # Refuse to fill the disk: leave at least 3x the swapfile size free.
 avail_gb=$(( $(stat -f -c '%a * %S' /var) / 1024 / 1024 / 1024 ))
 if (( avail_gb < size_gb * 3 )); then
@@ -30,18 +33,22 @@ if (( avail_gb < size_gb * 3 )); then
     exit 0
 fi
 
+# Build it under another name, so a power cut cannot leave a broken swapfile.
+PARTIAL=$SWAPFILE.partial
 fstype=$(findmnt -no FSTYPE --target /var)
 echo "creating ${size_gb}G swapfile at $SWAPFILE on $fstype"
 
 if [[ $fstype == btrfs ]]; then
     # mkswapfile sets NODATACOW and disables compression, both of which are
     # mandatory for a swapfile on btrfs.
-    btrfs filesystem mkswapfile --size "${size_gb}g" --uuid clear "$SWAPFILE"
+    btrfs filesystem mkswapfile --size "${size_gb}g" --uuid clear "$PARTIAL"
 else
-    install -m 0600 /dev/null "$SWAPFILE"
-    chattr +C "$SWAPFILE" 2>/dev/null || true
-    dd if=/dev/zero of="$SWAPFILE" bs=1M count=$(( size_gb * 1024 )) status=none
-    mkswap --uuid clear "$SWAPFILE"
+    install -m 0600 /dev/null "$PARTIAL"
+    chattr +C "$PARTIAL" 2>/dev/null || true
+    dd if=/dev/zero of="$PARTIAL" bs=1M count=$(( size_gb * 1024 )) status=none
+    mkswap --uuid clear "$PARTIAL"
 fi
 
-chmod 0600 "$SWAPFILE"
+chmod 0600 "$PARTIAL"
+sync "$PARTIAL"
+mv "$PARTIAL" "$SWAPFILE"

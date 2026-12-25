@@ -194,10 +194,12 @@ class SecureTpm2Tests(unittest.TestCase):
                 self.assertEqual(self.calls("luks-tpm2-autounlock"), [])
 
     def test_temporary_or_system_filesystems_are_rejected_before_changes(self):
-        for change in ({"BACKUP_FS": "tmpfs"}, {"BACKUP_FS": "overlay"}, {"BACKUP_UUID": "system-fs"}):
+        for change in ({"BACKUP_FS": "tmpfs"}, {"BACKUP_FS": "overlay"}, {"BACKUP_FS": "exfat"},
+                       {"BACKUP_UUID": "system-fs"}):
             with self.subTest(change=change):
                 self.setUp()
                 self.run_helper(expected=None, **change)
+                self.assertEqual(list(self.recovery.iterdir()), [])
                 self.assertEqual(self.calls("systemd-cryptenroll"), [])
                 self.assertEqual(self.calls("luks-tpm2-autounlock"), [])
 

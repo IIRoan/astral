@@ -175,6 +175,10 @@ jobs:
           if [ "$CI_MKOSI_RELEASE" != "" ] ; then
             RELEASE_ARGUMENTS+=("--release=$CI_MKOSI_RELEASE")
           fi
+          # Package sources sometimes fail for a moment. Nobody is around to restart
+          # the nightly build, so let it try once more.
+          retry_nightly() { "$@" || { [[ "$GITHUB_EVENT_NAME" == schedule ]] && sleep 60 && "$@"; }; }
+          retry_nightly \
           sudo mkosi -B -ff --debug "--profile=base,base-desktop,bootc-ostree,brew,astral-bootc-ostree${CI_MKOSI_PROFILES:+,${CI_MKOSI_PROFILES}}" \
             "${RELEASE_ARGUMENTS[@]}" "--environment=GITHUB_TOKEN=${GITHUB_TOKEN}" \
             "--image-version=${CI_IMAGE_VERSION}" \
@@ -216,6 +220,11 @@ jobs:
         run: |
           podman run --rm --privileged -i --entrypoint=/usr/bin/bash \
             "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" < tests/check-fedora-upgrade
+
+      - name: Check that a missing package source stops the build
+        run: |
+          podman run --rm --volume "$GITHUB_WORKSPACE:/src:ro" --workdir /src --entrypoint=/usr/bin/python3 \
+            "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" -B -m unittest -v tests.test_required_repositories
 
       - name: Check Xwayland popup focus in the built image
         run: |

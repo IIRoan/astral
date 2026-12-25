@@ -34,8 +34,10 @@ ajust secure-tpm2
 
 The wizard checks Secure Boot/shim measurements, lets you use an existing
 recovery credential or create one through the current TPM enrollment, and asks
-for an existing folder on protected external recovery storage. It refuses
-temporary filesystems and the encrypted system filesystem. Confirm that the
+for an existing folder on protected external recovery storage. The drive needs a
+Linux filesystem such as ext4 or Btrfs, because FAT, exFAT and NTFS cannot keep
+the backup private. The wizard also refuses temporary filesystems and the
+encrypted system filesystem. Confirm that the
 storage is separate and protected; a different filesystem alone does not prove
 that it is on a separate physical device.
 

@@ -207,5 +207,11 @@ if ajust verify-image; then
     echo 'verify-image ignored the administrator policy override.' >&2
     exit 1
 fi
+jq '.transports.docker["ghcr.io/iiroan/astral"] = [{"type": "insecureAcceptAnything"}]' \
+    /usr/share/containers/policy.json > /etc/containers/policy.json
+if ajust verify-image; then
+    echo 'verify-image ignored a narrower rule that accepts unsigned images.' >&2
+    exit 1
+fi
 
 printf '%s\n' 'Fedora 45 greeter, TuneD migration, read-only group repair and container policy checks passed.'
