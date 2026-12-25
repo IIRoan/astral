@@ -2,7 +2,8 @@
 # Keep the lock independent of the display checks below. Noctalia restarts
 # after a crash, so retry briefly instead of leaving the session unlocked.
 for attempt in 1 2 3 4 5; do
-    noctalia msg session lock && break
+    reply="$(noctalia msg session lock)" && break
+    [[ $reply != *disabled* ]] || break # The lock screen is turned off in Settings.
     [[ $attempt != 5 ]] || echo "Astral could not lock the session: Noctalia is not responding" >&2
     sleep 1
 done

@@ -34,6 +34,8 @@ Devices includes ping, SSH and Taildrop. Accounts shows the current login withou
 Preferences reads the installed client's settings. Tools includes diagnostics,
 file receipt, the admin console and a command list from the installed CLI.
 Text settings, file paths and advanced commands open in Foot for input.
+Tailscale is off on a new install. Open the panel, choose **Turn on Tailscale**
+and then **Connect** to sign in. It then starts with the computer.
 Tailscale may ask for administrator authentication when changing settings or
 listing profiles. You have one minute to answer before Noctalia cancels the
 change. Reopen the panel to refresh after external changes. All bars share one

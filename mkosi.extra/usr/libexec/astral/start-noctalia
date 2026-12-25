@@ -8,11 +8,26 @@ if [[ ${ASTRAL_SESSION:-} == 1 ]]; then
     /usr/bin/python3 -ISB /usr/share/astral/noctalia/layout.py ||
         echo "Astral could not prepare Frame, starting Noctalia with the available settings" >&2
 fi
-# Noctalia draws the lock screen, so restart it after a crash. Pass Niri's whole
-# environment on to the apps it launches, and keep those apps running if
-# Noctalia itself stops. Such apps hold on to the old unit, so use a new name.
-mapfile -t names < <(compgen -e)
-systemd-run --user --quiet --collect --unit="astral-noctalia-$$" --description="Noctalia desktop shell" \
-    -p Restart=on-failure -p RestartSec=1 -p KillMode=process -p OOMPolicy=continue \
-    -p PartOf=graphical-session.target "${names[@]/#/--setenv=}" /usr/bin/noctalia ||
-    exec /usr/bin/noctalia
+
+# Niri keeps the screen locked if Noctalia crashes behind it, but shows no
+# password field until something locks the session again.
+relock() {
+    [[ $(loginctl show-session "${XDG_SESSION_ID:-}" -p LockedHint --value) == yes ]] || return
+    for _ in {1..20}; do
+        noctalia msg session lock && return
+        sleep 1
+    done
+}
+
+# Noctalia draws the lock screen, so restart it after a crash. Stay in the scope
+# Niri created: apps opened from the launcher live there too, and only a normal
+# stop of that scope gives them time to save at logout.
+delay=1
+until started=$SECONDS; /usr/bin/noctalia; do
+    # Someone stopped it on purpose, or the whole session is closing.
+    [[ $? != 143 ]] && niri msg version >/dev/null 2>&1 || exit 0
+    ((SECONDS - started < 60)) || delay=1
+    sleep "$delay"
+    ((delay >= 30)) || delay=$((delay * 2))
+    relock &
+done

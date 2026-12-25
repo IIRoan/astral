@@ -26,6 +26,7 @@ struct output {
     uint32_t registry_name;
     char *name;
     time_t retry_after;
+    bool matched;
     bool ready, warned;
 };
 
@@ -178,6 +179,7 @@ static void consider_output(struct output *output) {
         time(NULL) < output->retry_after) return;
     output->retry_after = 0;
     if (!matches_output(output)) return;
+    output->matched = true;
     output->control = zwlr_gamma_control_manager_v1_get_gamma_control(state->manager, output->proxy);
     zwlr_gamma_control_v1_add_listener(output->control, &gamma_listener, output);
 }
@@ -321,13 +323,14 @@ int main(int argc, char **argv) {
         sigaddset(&blocked, SIGINT);
         sigprocmask(SIG_BLOCK, &blocked, &waiting);
         while (running) {
-            // Sleep until the compositor reports a change. Only a corrected
-            // monitor needs its identity rechecked, and a refused one a retry.
+            // Sleep until the compositor reports a change. Only a monitor that
+            // matched before needs its identity rechecked, even after a failed
+            // read released it, and a refused one needs a retry.
             struct timespec delay = {0};
             for (struct output *output = state.outputs; output; output = output->next) {
                 consider_output(output);
                 if (output->retry_after) delay.tv_sec = 1;
-                else if (output->control && !delay.tv_sec) delay.tv_sec = 5;
+                else if (output->matched && !delay.tv_sec) delay.tv_sec = 5;
             }
             if (wl_display_dispatch_pending(state.display) < 0) { result = 1; break; }
             struct pollfd pollfd = {.fd = wl_display_get_fd(state.display), .events = POLLIN};

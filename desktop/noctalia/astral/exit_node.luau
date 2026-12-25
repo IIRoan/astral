@@ -23,5 +23,8 @@ local function render(status)
   barWidget.setVisible(true)
 end
 
+-- The shared service does the checking. Slow down the default timer, which
+-- otherwise wakes the shell four times a second.
+noctalia.setUpdateInterval(60000)
 noctalia.state.watch("tailscale", render)
 render(noctalia.state.get("tailscale"))

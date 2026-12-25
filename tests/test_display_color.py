@@ -158,6 +158,9 @@ class DisplayColorTests(unittest.TestCase):
         (self.sysfs / "card1-DP-5/edid").write_bytes(edid(serial="replacement"))
         self.wait_for(lambda: any(e["event"] == "restored" for e in self.events()), timeout=14)
         self.assertEqual([e["event"] for e in self.events()], ["claimed", "ramp-verified", "restored"])
+        # A link that drops for a moment must not leave the monitor uncorrected.
+        (self.sysfs / "card1-DP-5/edid").write_bytes(edid())
+        self.wait_for(lambda: [e["event"] for e in self.events()].count("ramp-verified") == 2, timeout=14)
 
     def test_rejected_control_is_released_and_retried(self):
         self.start_server("--reject-first")

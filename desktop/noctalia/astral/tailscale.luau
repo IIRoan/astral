@@ -52,6 +52,14 @@ local function run(args, authorize, done)
         run(elevated, false, done)
         return
       end
+      if reason:find("failed to connect to local tailscaled", 1, true) then
+        show("Tailscale", { label("Tailscale is turned off"), button("Turn on Tailscale", function()
+          show("Tailscale", { label("Turning on…") })
+          run({ "pkexec", "/usr/bin/systemctl", "enable", "--now", "tailscaled.service" }, false,
+            function() load(home) end)
+        end, false, "power") })
+        return
+      end
       show("Tailscale", { label(reason:match("[^\n]+") or "Command failed"),
         button("Try again", function() load(home) end) })
       return
@@ -91,6 +99,11 @@ end
 
 local function terminal(...)
   launch({ "foot", "--hold", "-T", "Tailscale", "tailscale", ... })
+end
+
+-- Signing in needs an administrator and prints a link to open.
+local function signIn(command)
+  launch({ "foot", "--hold", "-T", "Tailscale", "pkexec", "/usr/bin/tailscale", command })
 end
 
 local function copy(value)
@@ -191,7 +204,7 @@ accounts = function()
   local rows = {
     label(user.LoginName or (status.CurrentTailnet or {}).Name or "No active account"),
     button("Switch account…", profiles, false, "arrows-exchange"),
-    button("Add account…", function() terminal("login") end),
+    button("Add account…", function() signIn("login") end),
     button("Log out", function()
       confirm("Expire this device’s login?", function() change({ "tailscale", "logout" }) end, accounts)
     end),
@@ -270,7 +283,7 @@ home = function()
   local function connectionAction()
     if running then confirm("Disconnect from Tailscale?", function() change({ "tailscale", "down" }) end, home)
     elseif status.BackendState == "Stopped" then change({ "tailscale", "up" })
-    else terminal("up") end
+    else signIn("up") end
   end
   local action = ui.button({
     text = running and "Disconnect" or "Connect", glyph = "power", glyphSize = 15,

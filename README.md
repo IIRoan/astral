@@ -15,8 +15,7 @@ top of Zirconium's container-focused image foundation.
   enabled for Docker API-compatible tools.
 - Virtual Machine Manager with a system QEMU/KVM backend and default NAT
   networking.
-- Tailscale, running in the background and signed out until you connect it from
-  the bar.
+- Tailscale, off until you turn it on from the bar.
 - Integrated wallpapers, [logos](docs/branding.md), and default dotfiles.
 - A stable Fedora 45 bootc image for AMD64 and ARM64.
 
