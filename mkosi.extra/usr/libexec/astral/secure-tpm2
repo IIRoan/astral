@@ -100,7 +100,7 @@ case "$recovery_mode" in
     *) echo 'Unexpected recovery selection.' >&2; exit 1 ;;
 esac
 
-if ! backup_input="$(gum input --char-limit=0 --header='Existing folder on protected external recovery storage' \
+if ! backup_input="$(gum input --char-limit=0 --header='Existing folder on protected external storage with a Linux filesystem, such as ext4 or Btrfs' \
     --placeholder='/run/media/your-user/RECOVERY')" || [[ -z "$backup_input" ]]; then exit 0; fi
 backup_root="$(realpath -e -- "$backup_input")"
 if [[ ! -d "$backup_root" || ! -w "$backup_root" ]]; then
@@ -111,6 +111,8 @@ backup_uuid="$(findmnt -rn -T "$backup_root" -o UUID)"
 system_uuid="$(findmnt -rn -T /var -o UUID)"
 case "$backup_fs" in
     tmpfs|ramfs|overlay|composefs|'') echo 'Recovery storage must persist independently of this session.' >&2; exit 1 ;;
+    vfat|exfat|ntfs*|fuseblk)
+        echo "This drive uses $backup_fs, which cannot keep the backup private. Choose one formatted as ext4 or Btrfs." >&2; exit 1 ;;
 esac
 if [[ -n "$backup_uuid" && "$backup_uuid" == "$system_uuid" ]]; then
     echo 'Choose recovery storage outside the encrypted system filesystem.' >&2; exit 1
@@ -118,6 +120,7 @@ fi
 if ! gum confirm --default=false 'This folder is on protected recovery storage separate from my system disk.'; then exit 0; fi
 backup_dir="$(mktemp -d -- "$backup_root/astral-tpm2-XXXXXXXX")"
 if [[ "$(stat -c '%a' -- "$backup_dir")" != 700 ]]; then
+    rmdir -- "$backup_dir"
     echo 'Recovery storage must support private directory permissions.' >&2; exit 1
 fi
 echo "Recovery folder: $backup_dir"

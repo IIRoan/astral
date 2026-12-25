@@ -53,6 +53,48 @@ sys.exit(0 if count >= int(os.environ['READY_AFTER']) else 1)
         self.assertIn("did not accept", result.stderr)
 
 
+class SwapfileTests(unittest.TestCase):
+    def test_interrupted_creation_is_repaired_at_the_next_start(self):
+        helper = ROOT / "mkosi.profiles/bootc-ostree/mkosi.extra/usr/libexec/astral/setup-swapfile"
+        for filesystem in ("ext4", "btrfs"):
+            with self.subTest(filesystem=filesystem), tempfile.TemporaryDirectory() as directory:
+                tmp = Path(directory)
+                for name, body in {
+                    "stat": "echo '1000 * 1073741824'", "findmnt": f"echo {filesystem}",
+                    "chattr": "exit 0", "mkswap": "exit 0",
+                    # Write a little, then lose power on the first attempt.
+                    "dd": 'for a; do case $a in of=*) echo data > "${a#of=}";; esac; done; exit "$RC"',
+                    # Like the real command, refuse a file that already exists.
+                    "btrfs": 'for a; do :; done; [ ! -e "$a" ] || exit 9; echo data > "$a"; exit "$RC"',
+                }.items():
+                    (tmp / name).write_text("#!/bin/sh\n" + body + "\n")
+                    (tmp / name).chmod(0o755)
+                swapfile = tmp / "swapfile"
+                script = helper.read_text().replace("/var/swapfile", str(swapfile))
+                for status in (1, 0):
+                    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True,
+                                            stdin=subprocess.DEVNULL,
+                                            env=os.environ | {"PATH": f"{tmp}:/usr/bin:/bin", "RC": str(status)})
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    self.assertEqual(swapfile.exists(), status == 0)
+                self.assertEqual(swapfile.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(list(tmp.glob("*.partial")), [])
+
+
+class PromptTests(unittest.TestCase):
+    def test_prompt_stays_out_of_scripts(self):
+        prompt = ROOT / "mkosi.extra/usr/share/factory/etc/profile.d/aprompt.sh"
+        for flags, term, expected in (("-c", "", ""), ("-ic", "xterm-256color", "❯")):
+            with self.subTest(flags=flags):
+                env = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"} | ({"TERM": term} if term else {})
+                # Without its own session, an interactive shell can stop a test run in the background.
+                result = subprocess.run(["bash", "--norc", flags, f'. "{prompt}"; echo "$pure_prompt_symbol"'],
+                                        env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                                        start_new_session=True)
+                self.assertEqual(result.stdout.strip(), expected)
+                self.assertNotIn("tput", result.stderr)
+
+
 @unittest.skipUnless(shutil.which("systemd-analyze"), "systemd is required")
 class SessionOrderingTests(unittest.TestCase):
     def test_deferred_setup_does_not_block_the_session_that_starts_it(self):

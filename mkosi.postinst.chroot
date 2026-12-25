@@ -112,16 +112,20 @@ just --completions fish | sed -E 's/([\(_" ])just/\1ajust/g' > /usr/share/fish/v
 fc-cache --force --really-force --system-only --verbose # recreate font-cache to pick up the added fonts
 
 # These files NEED to be on the image.
-grep -F -e "Comment=Central repository of Flatpak applications" /usr/share/flatpak/remotes.d/flathub.flatpakrepo
-stat /usr/share/flatpak/remotes.d/flathub.flatpakrepo
+# Flatpak trusts the key in this download. Check its fingerprint instead of the
+# whole file, because Flathub renews the key's expiry date.
+flathub=/usr/share/flatpak/remotes.d/flathub.flatpakrepo
+grep -Fx 'Url=https://dl.flathub.org/repo/' "$flathub"
+# Flatpak uses the last value, so a second address or key must not be possible.
+test "$(grep -cE '^[[:space:]]*(Url|GPGKey)[[:space:]]*=' "$flathub")" = 2
+sed -n 's/^GPGKey=//p' "$flathub" | base64 -d | gpg --homedir "$(mktemp -d)" --show-keys --with-colons |
+    awk -F: '$1 == "pub" || $1 == "sec" { keys++ } $1 == "fpr" && !id { id = $10 }
+        END { exit !(keys == 1 && id == "6E5C05D979C76DAF93C081354184DD4D907A7CAE") }'
 test -x /usr/libexec/astral/check-flatpak-preinstall
 test -s /usr/share/flatpak/preinstall.d/astral.preinstall
 stat /usr/bin/luks*tpm*
 stat /usr/share/astral/just/00-start.just
 stat /usr/share/zirconium/zdots/system/niri/zirconium.kdl
-# Not yet, needs a lot of fixes for sysupdate version
-# stat /usr/bin/taidan
-# stat /usr/lib/systemd/system/taidan*.service
 
 ln -s fedora-release /usr/lib/system-release
 

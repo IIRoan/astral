@@ -23,13 +23,10 @@ status:
     else
         echo "Signing key: missing"
     fi
-    policy=/etc/containers/policy.json
-    [[ -e "$policy" ]] || policy=/usr/share/containers/policy.json
-    if grep -q 'ghcr.io/iiroan' "$policy" 2>/dev/null \
-        && grep -q 'sigstoreSigned' "$policy" 2>/dev/null; then
+    if problem=$(ajust verify-image 2>&1 >/dev/null); then
         echo "Signature policy: ghcr.io/iiroan requires astral.pub"
     else
-        echo "Signature policy: not installed"
+        echo "Signature policy: ${problem%%$'\n'*}"
     fi
     echo
     echo "=== Automatic update health ==="
@@ -76,9 +73,12 @@ verify-image:
 
     [[ -f "${KEY}" ]] || fail "missing ${KEY}"
     [[ -f "${POLICY}" ]] || fail "missing ${POLICY}"
-    grep -q 'ghcr.io/iiroan' "${POLICY}" || fail "policy does not pin ghcr.io/iiroan"
-    grep -q 'sigstoreSigned' "${POLICY}" || fail "policy does not require Sigstore signatures"
-    grep -q '/usr/share/pki/containers/astral.pub' "${POLICY}" || fail "policy does not require astral.pub"
+    # A rule for a single image or tag overrides the one for ghcr.io/iiroan.
+    jq -e --arg key "${KEY}" '
+        .transports.docker
+        | has("ghcr.io/iiroan") and all(to_entries[] | select(.key | test("^ghcr\\.io/iiroan(/|$)"));
+            any(.value[]; .type == "sigstoreSigned" and (.keyPaths // [.keyPath]) == [$key]))
+    ' "${POLICY}" >/dev/null || fail "policy does not require astral.pub for every image under ghcr.io/iiroan"
     [[ -f "${REGISTRY_D}" ]] || fail "missing ${REGISTRY_D}"
     grep -q 'use-sigstore-attachments: true' "${REGISTRY_D}" || fail "sigstore attachments are disabled"
 
@@ -503,13 +503,13 @@ generate-bug-report:
     $(podman info --format json 2>/dev/null || echo "podman unavailable")
     --#-# BIOS info:
     Manufacturer:
-    $(dmidecode -s baseboard-manufacturer 2>/dev/null)
+    $(cat /sys/class/dmi/id/board_vendor 2>/dev/null)
     Product Name:
-    $(dmidecode -s baseboard-product-name 2>/dev/null)
+    $(cat /sys/class/dmi/id/board_name 2>/dev/null)
     Version:
-    $(dmidecode -s bios-version 2>/dev/null)
+    $(cat /sys/class/dmi/id/bios_version 2>/dev/null)
     Release Date:
-    $(dmidecode -s bios-release-date 2>/dev/null)
+    $(cat /sys/class/dmi/id/bios_date 2>/dev/null)
     EOF
 
     gzip -9c "${REPORT_DATA}" | base64 | fpaste -t "astral report $(date +%Y%m%d%H%M%S)" --private=1

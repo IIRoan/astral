@@ -1,5 +1,0 @@
-skip_pages = [ "theme", "codecs", "tweaks", "nightlight", "browser", "categories", "inputmethod" ]
-org = "Astral"
-
-[taidan0]
-skip_dnf = true

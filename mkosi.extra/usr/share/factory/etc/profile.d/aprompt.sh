@@ -7,6 +7,9 @@
 # Author: Hiroshi Krashiki(Krashikiworks)
 # released under MIT License, see LICENSE
 
+# Scripts have no prompt, and tput fails without a terminal.
+case $- in *i*) ;; *) return ;; esac
+
 # Colors
 BLACK=$(tput setaf 0)
 RED=$(tput setaf 1)
