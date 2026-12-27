@@ -1,0 +1,29 @@
+version: 45.52074640032.1
+name: astral
+displayName: Astral OS
+createdAt: 2026-12-27T07:25:23Z
+description: Opinionated Fedora bootc desktop built around Niri and Noctalia.
+logoPath: assets/logos/logo-astral-badge.svg
+license: AGPL-3.0-or-later
+homeURL: https://github.com/IIRoan/astral
+keywords:
+  - bootc
+  - niri
+  - noctalia
+  - fedora
+install: |
+  For a fresh install, download the [Astral ISO for AMD64](https://s3.roan.dev/install-latest.iso).
+
+  To switch an existing Fedora Atomic installation to Astral and follow future updates, run
+
+  ```bash
+  sudo bootc switch ghcr.io/iiroan/astral:latest
+  ```
+
+  The digest in the image list identifies this specific build.
+containersImages:
+  - name: bootc
+    image: ghcr.io/iiroan/astral@sha256:59f187e4c8648b757aacad3050f8747169a4499b6feb001e4d8c2f97e0ae36c1
+    platforms:
+      - linux/amd64
+      - linux/arm64
