@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <title>Astral</title>
+  <rect width="120" height="120" rx="26" fill="#141b2d" />
+  <g transform="translate(60 60) scale(0.86) translate(-60 -60)">
+    <path d="M16 42 V36 C16 24.9543 24.9543 16 36 16 H42            M78 16 H84 C95.0457 16 104 24.9543 104 36 V42            M104 78 V84 C104 95.0457 95.0457 104 84 104 H78            M42 104 H36 C24.9543 104 16 95.0457 16 84 V78" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M60 26 C66 48 72 54 94 60 C72 66 66 72 60 94            C54 72 48 66 26 60 C48 54 54 48 60 26Z" fill="#ffffff" />
+  </g>
+</svg>
